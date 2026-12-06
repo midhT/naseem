@@ -1,0 +1,1 @@
+-keep class app.naseem.core.Native { native <methods>; }

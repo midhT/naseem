@@ -1,0 +1,1098 @@
+{
+ "version": 1,
+ "note": "Each entry cites its collection. Grades follow the standard collections; 'reported' means a well-known report whose chain was not graded here. Review with a qualified scholar before relying on any line.",
+ "quotes": [
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Actions are judged by intentions, and every person will have what they intended.",
+   "s": "Sahih al-Bukhari 1; Sahih Muslim 1907",
+   "g": "sahih",
+   "id": 1
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "None of you truly believes until he loves for his brother what he loves for himself.",
+   "s": "Sahih al-Bukhari 13; Sahih Muslim 45",
+   "g": "sahih",
+   "id": 2
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever believes in Allah and the Last Day, let him speak good or remain silent.",
+   "s": "Sahih al-Bukhari 6018; Sahih Muslim 47",
+   "g": "sahih",
+   "id": 3
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The strong one is not the one who overpowers others; the strong one is the one who controls himself in anger.",
+   "s": "Sahih al-Bukhari 6114; Sahih Muslim 2609",
+   "g": "sahih",
+   "id": 4
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A man asked for advice. He ﷺ said: “Do not become angry.” The man repeated it several times; he ﷺ said each time: “Do not become angry.”",
+   "s": "Sahih al-Bukhari 6116",
+   "g": "sahih",
+   "id": 5
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best among you are those who learn the Qur’an and teach it.",
+   "s": "Sahih al-Bukhari 5027",
+   "g": "sahih",
+   "id": 6
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Two blessings are lost by many people: health and free time.",
+   "s": "Sahih al-Bukhari 6412",
+   "g": "sahih",
+   "id": 7
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Be in this world as if you were a stranger or a traveller.",
+   "s": "Sahih al-Bukhari 6416",
+   "g": "sahih",
+   "id": 8
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The most beloved deeds to Allah are the most consistent, even if they are small.",
+   "s": "Sahih al-Bukhari 6464; Sahih Muslim 783",
+   "g": "sahih",
+   "id": 9
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever relieves a believer of a worldly distress, Allah will relieve him of a distress on the Day of Resurrection.",
+   "s": "Sahih Muslim 2699",
+   "g": "sahih",
+   "id": 10
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Purification is half of faith.",
+   "s": "Sahih Muslim 223",
+   "g": "sahih",
+   "id": 11
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah does not look at your appearance or your wealth, but He looks at your hearts and your deeds.",
+   "s": "Sahih Muslim 2564",
+   "g": "sahih",
+   "id": 12
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Religion is sincere advice (naseehah).",
+   "s": "Sahih Muslim 55",
+   "g": "sahih",
+   "id": 13
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "How wonderful is the affair of the believer: all of it is good. If he is given ease he is grateful, and if hardship touches him he is patient.",
+   "s": "Sahih Muslim 2999",
+   "g": "sahih",
+   "id": 14
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "When a person dies his deeds end except three: ongoing charity, knowledge that benefits, or a righteous child who prays for him.",
+   "s": "Sahih Muslim 1631",
+   "g": "sahih",
+   "id": 15
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The strong believer is better and more beloved to Allah than the weak believer, while there is good in both.",
+   "s": "Sahih Muslim 2664",
+   "g": "sahih",
+   "id": 16
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Fear Allah wherever you are, follow a bad deed with a good one and it will erase it, and treat people with good character.",
+   "s": "Jami‘ at-Tirmidhi 1987 (hasan)",
+   "g": "hasan",
+   "id": 17
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Part of the excellence of a person’s Islam is leaving what does not concern him.",
+   "s": "Jami‘ at-Tirmidhi 2317 (hasan)",
+   "g": "hasan",
+   "id": 18
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Be mindful of Allah and He will protect you. Be mindful of Allah and you will find Him before you.",
+   "s": "Jami‘ at-Tirmidhi 2516 (hasan sahih)",
+   "g": "hasan",
+   "id": 19
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Your smile in the face of your brother is charity.",
+   "s": "Jami‘ at-Tirmidhi 1956 (hasan sahih)",
+   "g": "hasan",
+   "id": 20
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Nothing is heavier on the believer’s scale on the Day of Resurrection than good character.",
+   "s": "Jami‘ at-Tirmidhi 2002 (hasan sahih)",
+   "g": "hasan",
+   "id": 21
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The most complete of believers in faith are those with the best character.",
+   "s": "Jami‘ at-Tirmidhi 1162 (hasan sahih)",
+   "g": "hasan",
+   "id": 22
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The believer is not one who eats his fill while his neighbour goes hungry.",
+   "s": "al-Adab al-Mufrad 112 (sahih)",
+   "g": "sahih",
+   "id": 23
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best of you are those who are best to their families, and I am the best of you to my family.",
+   "s": "Jami‘ at-Tirmidhi 3895 (sahih)",
+   "g": "sahih",
+   "id": 24
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever does not show mercy to people, Allah will not show mercy to him.",
+   "s": "Sahih al-Bukhari 7376; Sahih Muslim 2319",
+   "g": "sahih",
+   "id": 25
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The merciful are shown mercy by the Most Merciful. Be merciful to those on earth and the One above the heavens will be merciful to you.",
+   "s": "Sunan Abi Dawud 4941; Tirmidhi 1924 (sahih)",
+   "g": "sahih",
+   "id": 26
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Every act of goodness is charity.",
+   "s": "Sahih al-Bukhari 6021; Sahih Muslim 1005",
+   "g": "sahih",
+   "id": 27
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever treads a path seeking knowledge, Allah makes easy for him a path to Paradise.",
+   "s": "Sahih Muslim 2699",
+   "g": "sahih",
+   "id": 28
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Seeking knowledge is an obligation upon every Muslim.",
+   "s": "Sunan Ibn Majah 224 (hasan by cumulative routes)",
+   "g": "hasan",
+   "id": 29
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever Allah wants good for, He gives him understanding of the religion.",
+   "s": "Sahih al-Bukhari 71; Sahih Muslim 1037",
+   "g": "sahih",
+   "id": 30
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever calls to guidance will have a reward like the rewards of those who follow him, without any decrease in their rewards.",
+   "s": "Sahih Muslim 2674",
+   "g": "sahih",
+   "id": 31
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A good word is charity.",
+   "s": "Sahih al-Bukhari 2989; Sahih Muslim 1009",
+   "g": "sahih",
+   "id": 32
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Do not belittle any good deed, even meeting your brother with a cheerful face.",
+   "s": "Sahih Muslim 2626",
+   "g": "sahih",
+   "id": 33
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Charity does not decrease wealth, and Allah increases a servant in honour through forgiveness.",
+   "s": "Sahih Muslim 2588",
+   "g": "sahih",
+   "id": 34
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The upper hand (that gives) is better than the lower hand (that receives).",
+   "s": "Sahih al-Bukhari 1429; Sahih Muslim 1033",
+   "g": "sahih",
+   "id": 35
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Wealth is not in having many possessions; true wealth is the richness of the soul.",
+   "s": "Sahih al-Bukhari 6446; Sahih Muslim 1051",
+   "g": "sahih",
+   "id": 36
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever is content with what Allah has given him has succeeded.",
+   "s": "Sahih Muslim 1054",
+   "g": "sahih",
+   "id": 37
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Look at those below you and do not look at those above you; it is better that you do not belittle Allah’s favours upon you.",
+   "s": "Sahih Muslim 2963",
+   "g": "sahih",
+   "id": 38
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Truthfulness leads to righteousness, and righteousness leads to Paradise.",
+   "s": "Sahih al-Bukhari 6094; Sahih Muslim 2607",
+   "g": "sahih",
+   "id": 39
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Beware of suspicion, for suspicion is the most false of speech.",
+   "s": "Sahih al-Bukhari 6064; Sahih Muslim 2563",
+   "g": "sahih",
+   "id": 40
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A Muslim is the one from whose tongue and hand the people are safe.",
+   "s": "Sahih al-Bukhari 10; Sahih Muslim 41",
+   "g": "sahih",
+   "id": 41
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The believer is the mirror of his brother.",
+   "s": "Sunan Abi Dawud 4918 (hasan)",
+   "g": "hasan",
+   "id": 42
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever conceals the faults of a Muslim, Allah will conceal his faults in this world and the next.",
+   "s": "Sahih Muslim 2699",
+   "g": "sahih",
+   "id": 43
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Do not envy one another, do not inflate prices against each other, do not hate one another, and be servants of Allah as brothers.",
+   "s": "Sahih Muslim 2564",
+   "g": "sahih",
+   "id": 44
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "It is not permissible for a Muslim to forsake his brother for more than three days.",
+   "s": "Sahih al-Bukhari 6077; Sahih Muslim 2558",
+   "g": "sahih",
+   "id": 45
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The one who severs family ties will not enter Paradise.",
+   "s": "Sahih al-Bukhari 5984; Sahih Muslim 2556",
+   "g": "sahih",
+   "id": 46
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever would like his provision to be expanded and his life extended, let him keep good ties with his relatives.",
+   "s": "Sahih al-Bukhari 5985; Sahih Muslim 2557",
+   "g": "sahih",
+   "id": 47
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Paradise lies at the feet of mothers.",
+   "s": "Sunan an-Nasa’i 3104 (hasan)",
+   "g": "hasan",
+   "id": 48
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A man asked: “Who deserves the best of my company?” He ﷺ said: “Your mother,” three times, then: “Your father.”",
+   "s": "Sahih al-Bukhari 5971; Sahih Muslim 2548",
+   "g": "sahih",
+   "id": 49
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The pleasure of the Lord lies in the pleasure of the parent.",
+   "s": "Jami‘ at-Tirmidhi 1899 (sahih)",
+   "g": "sahih",
+   "id": 50
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The most excellent jihad is a word of truth before an unjust ruler.",
+   "s": "Sunan Abi Dawud 4344; Ibn Majah 4011 (sahih)",
+   "g": "sahih",
+   "id": 51
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever among you sees an evil, let him change it with his hand; if he cannot, then with his tongue; if he cannot, then with his heart—and that is the weakest of faith.",
+   "s": "Sahih Muslim 49",
+   "g": "sahih",
+   "id": 52
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever is not grateful to people is not grateful to Allah.",
+   "s": "Sunan Abi Dawud 4811; Tirmidhi 1955 (sahih)",
+   "g": "sahih",
+   "id": 53
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever does you a favour, repay him; if you cannot, keep praying for him until you see that you have repaid him.",
+   "s": "Sunan Abi Dawud 1672 (sahih)",
+   "g": "sahih",
+   "id": 54
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The believers in their mutual love, mercy and compassion are like one body: if one part suffers, the whole body responds with sleeplessness and fever.",
+   "s": "Sahih al-Bukhari 6011; Sahih Muslim 2586",
+   "g": "sahih",
+   "id": 55
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The believer to the believer is like a building whose parts support each other.",
+   "s": "Sahih al-Bukhari 481; Sahih Muslim 2585",
+   "g": "sahih",
+   "id": 56
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah is kind and loves kindness in all matters.",
+   "s": "Sahih al-Bukhari 6024; Sahih Muslim 2165",
+   "g": "sahih",
+   "id": 57
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Gentleness is not found in anything except that it beautifies it, and it is not removed from anything except that it disgraces it.",
+   "s": "Sahih Muslim 2594",
+   "g": "sahih",
+   "id": 58
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Make things easy and do not make them difficult; give glad tidings and do not drive people away.",
+   "s": "Sahih al-Bukhari 69; Sahih Muslim 1734",
+   "g": "sahih",
+   "id": 59
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever is deprived of gentleness is deprived of all good.",
+   "s": "Sahih Muslim 2592",
+   "g": "sahih",
+   "id": 60
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Take on only the deeds you can sustain.",
+   "s": "Sahih al-Bukhari 1970; Sahih Muslim 782",
+   "g": "sahih",
+   "id": 61
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The religion is ease; no one makes the religion a hardship except that it overcomes him. So be moderate, strive to be close to the ideal, and receive glad tidings.",
+   "s": "Sahih al-Bukhari 39",
+   "g": "sahih",
+   "id": 62
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever prays Fajr is under the protection of Allah.",
+   "s": "Sahih Muslim 657",
+   "g": "sahih",
+   "id": 63
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever prays the two cool prayers (Fajr and ‘Asr) will enter Paradise.",
+   "s": "Sahih al-Bukhari 574; Sahih Muslim 635",
+   "g": "sahih",
+   "id": 64
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The first matter for which a servant will be held to account on the Day of Resurrection is prayer.",
+   "s": "Sunan an-Nasa’i 465; Tirmidhi 413 (sahih)",
+   "g": "sahih",
+   "id": 65
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The five daily prayers are like a flowing river at your door in which you bathe five times a day: would any dirt remain on him?",
+   "s": "Sahih al-Bukhari 528; Sahih Muslim 667",
+   "g": "sahih",
+   "id": 66
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The coolness of my eyes was made in prayer.",
+   "s": "Sunan an-Nasa’i 3940 (sahih)",
+   "g": "sahih",
+   "id": 67
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The closest a servant is to his Lord is when he is in prostration, so increase in supplication.",
+   "s": "Sahih Muslim 482",
+   "g": "sahih",
+   "id": 68
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Supplication is worship.",
+   "s": "Sunan Abi Dawud 1479; Tirmidhi 2969 (sahih)",
+   "g": "sahih",
+   "id": 69
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Nothing repels the decree except supplication, and nothing increases lifespan except righteousness.",
+   "s": "Jami‘ at-Tirmidhi 2139 (hasan)",
+   "g": "hasan",
+   "id": 70
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Our Lord descends every night to the lowest heaven in the last third of the night and says: “Who is calling upon Me that I may answer him?”",
+   "s": "Sahih al-Bukhari 1145; Sahih Muslim 758",
+   "g": "sahih",
+   "id": 71
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever says SubhanAllahi wa bihamdihi a hundred times a day, his sins are forgiven even if they are like the foam of the sea.",
+   "s": "Sahih al-Bukhari 6405; Sahih Muslim 2691",
+   "g": "sahih",
+   "id": 72
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Two words are light on the tongue, heavy on the scale and beloved to the Most Merciful: SubhanAllahi wa bihamdihi, SubhanAllahil-‘Azeem.",
+   "s": "Sahih al-Bukhari 6406; Sahih Muslim 2694",
+   "g": "sahih",
+   "id": 73
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Shall I not tell you of the best of deeds and the purest in the sight of your Master? The remembrance of Allah.",
+   "s": "Jami‘ at-Tirmidhi 3377 (sahih)",
+   "g": "sahih",
+   "id": 74
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The example of the one who remembers his Lord and the one who does not is like the living and the dead.",
+   "s": "Sahih al-Bukhari 6407",
+   "g": "sahih",
+   "id": 75
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah says: “I am as My servant expects Me to be, and I am with him when he remembers Me.”",
+   "s": "Sahih al-Bukhari 7405; Sahih Muslim 2675",
+   "g": "sahih",
+   "id": 76
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Hold fast to La hawla wa la quwwata illa billah, for it is a treasure from the treasures of Paradise.",
+   "s": "Sahih al-Bukhari 6384; Sahih Muslim 2704",
+   "g": "sahih",
+   "id": 77
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever says La ilaha illallah and dies upon it will enter Paradise.",
+   "s": "Sahih Muslim 26",
+   "g": "sahih",
+   "id": 78
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah is more pleased with the repentance of His servant than one of you who finds his lost camel in the desert.",
+   "s": "Sahih al-Bukhari 6308; Sahih Muslim 2744",
+   "g": "sahih",
+   "id": 79
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "All the children of Adam make mistakes, and the best of those who make mistakes are those who repent.",
+   "s": "Jami‘ at-Tirmidhi 2499; Ibn Majah 4251 (hasan)",
+   "g": "hasan",
+   "id": 80
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The one who repents from sin is like one who has no sin.",
+   "s": "Sunan Ibn Majah 4250 (hasan)",
+   "g": "hasan",
+   "id": 81
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah extends His hand at night to accept the repentance of the one who sinned by day, and extends it by day to accept the repentance of the one who sinned by night.",
+   "s": "Sahih Muslim 2759",
+   "g": "sahih",
+   "id": 82
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "By Allah, I seek Allah’s forgiveness and repent to Him more than seventy times a day.",
+   "s": "Sahih al-Bukhari 6307",
+   "g": "sahih",
+   "id": 83
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "No fatigue, illness, worry, sorrow, harm or distress afflicts a Muslim—even a thorn pricking him—except that Allah expiates some of his sins by it.",
+   "s": "Sahih al-Bukhari 5641; Sahih Muslim 2573",
+   "g": "sahih",
+   "id": 84
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Patience is at the first strike of calamity.",
+   "s": "Sahih al-Bukhari 1283; Sahih Muslim 926",
+   "g": "sahih",
+   "id": 85
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever is patient, Allah will make him patient. No one is given a gift better and more vast than patience.",
+   "s": "Sahih al-Bukhari 1469; Sahih Muslim 1053",
+   "g": "sahih",
+   "id": 86
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Know that victory comes with patience, relief with hardship, and with difficulty comes ease.",
+   "s": "Musnad Ahmad 2803 (sahih)",
+   "g": "sahih",
+   "id": 87
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "If you were to rely on Allah as He should be relied upon, He would provide for you as He provides for the birds: they leave in the morning hungry and return full.",
+   "s": "Jami‘ at-Tirmidhi 2344 (hasan sahih)",
+   "g": "hasan",
+   "id": 88
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Tie your camel, and then rely upon Allah.",
+   "s": "Jami‘ at-Tirmidhi 2517 (hasan)",
+   "g": "hasan",
+   "id": 89
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Take advantage of five before five: your youth before old age, health before illness, wealth before poverty, free time before busyness, life before death.",
+   "s": "al-Hakim 7846 (sahih)",
+   "g": "sahih",
+   "id": 90
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The wise person is the one who takes account of himself and works for what comes after death.",
+   "s": "Jami‘ at-Tirmidhi 2459 (hasan)",
+   "g": "hasan",
+   "id": 91
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A person will not move on the Day of Resurrection until he is asked about his life, his knowledge, his wealth and his body.",
+   "s": "Jami‘ at-Tirmidhi 2417 (sahih)",
+   "g": "sahih",
+   "id": 92
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "When one of you intends to do something, let him do it with excellence; Allah loves that when one of you does a job, he perfects it.",
+   "s": "al-Bayhaqi, Shu‘ab al-Iman 5312 (hasan)",
+   "g": "hasan",
+   "id": 93
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah has prescribed excellence (ihsan) in everything.",
+   "s": "Sahih Muslim 1955",
+   "g": "sahih",
+   "id": 94
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best of people are those who are most beneficial to people.",
+   "s": "al-Mu‘jam al-Awsat; Silsilah as-Sahihah 426 (hasan)",
+   "g": "hasan",
+   "id": 95
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best of deeds is that you bring joy to a believer, or relieve his hardship, or pay off his debt, or feed him when he is hungry.",
+   "s": "at-Tabarani; Silsilah as-Sahihah (hasan)",
+   "g": "hasan",
+   "id": 96
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Feed the hungry, visit the sick, and free the captive.",
+   "s": "Sahih al-Bukhari 5649",
+   "g": "sahih",
+   "id": 97
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever builds a mosque for Allah, Allah will build for him a house in Paradise.",
+   "s": "Sahih al-Bukhari 450; Sahih Muslim 533",
+   "g": "sahih",
+   "id": 98
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever plants a tree or sows a field and a person, bird or animal eats from it, it is charity for him.",
+   "s": "Sahih al-Bukhari 2320; Sahih Muslim 1553",
+   "g": "sahih",
+   "id": 99
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "A good dream is one of forty-six parts of prophethood.",
+   "s": "Sahih al-Bukhari 6983",
+   "g": "sahih",
+   "id": 100
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever fasts Ramadan with faith and seeking reward will have his past sins forgiven.",
+   "s": "Sahih al-Bukhari 38; Sahih Muslim 760",
+   "g": "sahih",
+   "id": 101
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Fasting is a shield.",
+   "s": "Sahih al-Bukhari 1894; Sahih Muslim 1151",
+   "g": "sahih",
+   "id": 102
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The one who fasts has two joys: one when he breaks his fast, and one when he meets his Lord.",
+   "s": "Sahih al-Bukhari 1904; Sahih Muslim 1151",
+   "g": "sahih",
+   "id": 103
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Take suhoor, for in suhoor there is blessing.",
+   "s": "Sahih al-Bukhari 1923; Sahih Muslim 1095",
+   "g": "sahih",
+   "id": 104
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever does not give up false speech and acting upon it, Allah has no need of his giving up food and drink.",
+   "s": "Sahih al-Bukhari 1903",
+   "g": "sahih",
+   "id": 105
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever stands in prayer on Laylat al-Qadr with faith and seeking reward will have his past sins forgiven.",
+   "s": "Sahih al-Bukhari 1901; Sahih Muslim 760",
+   "g": "sahih",
+   "id": 106
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "People will keep to goodness as long as they hasten to break the fast.",
+   "s": "Sahih al-Bukhari 1957; Sahih Muslim 1098",
+   "g": "sahih",
+   "id": 107
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever gives a fasting person food to break his fast will have the same reward as him, without diminishing the fasting person’s reward.",
+   "s": "Jami‘ at-Tirmidhi 807 (hasan sahih)",
+   "g": "hasan",
+   "id": 108
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Hajj that is accepted has no reward but Paradise.",
+   "s": "Sahih al-Bukhari 1773; Sahih Muslim 1349",
+   "g": "sahih",
+   "id": 109
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever goes for Hajj and does not commit obscenity or transgression returns as the day his mother bore him.",
+   "s": "Sahih al-Bukhari 1521; Sahih Muslim 1350",
+   "g": "sahih",
+   "id": 110
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best of days on which the sun rises is Friday.",
+   "s": "Sahih Muslim 854",
+   "g": "sahih",
+   "id": 111
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever sends one blessing upon me, Allah sends ten blessings upon him.",
+   "s": "Sahih Muslim 408",
+   "g": "sahih",
+   "id": 112
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Allah does not accept prayer without purification, nor charity from ill-gotten wealth.",
+   "s": "Sahih Muslim 224",
+   "g": "sahih",
+   "id": 113
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever lives a day secure in his community, healthy in his body, with his day’s food, it is as if he possessed the world.",
+   "s": "Jami‘ at-Tirmidhi 2346 (hasan)",
+   "g": "hasan",
+   "id": 114
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The most beloved places to Allah are its mosques.",
+   "s": "Sahih Muslim 671",
+   "g": "sahih",
+   "id": 115
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "There is a piece of flesh in the body: if it is sound, the whole body is sound; if it is corrupt, the whole body is corrupt. It is the heart.",
+   "s": "Sahih al-Bukhari 52; Sahih Muslim 1599",
+   "g": "sahih",
+   "id": 116
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever is not kind to our young and does not respect our elders is not one of us.",
+   "s": "Jami‘ at-Tirmidhi 1919 (sahih)",
+   "g": "sahih",
+   "id": 117
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The best of you in Islam are those with the best character, if they understand the religion.",
+   "s": "Sahih al-Bukhari 3559; Sahih Muslim 2321",
+   "g": "sahih",
+   "id": 118
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "I was sent only to perfect good character.",
+   "s": "al-Bayhaqi; Musnad Ahmad 8952 (sahih)",
+   "g": "sahih",
+   "id": 119
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The most beloved of you to me and the closest to me on the Day of Resurrection are those with the best character.",
+   "s": "Jami‘ at-Tirmidhi 2018 (hasan)",
+   "g": "hasan",
+   "id": 120
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Beware of injustice, for injustice will be darknesses on the Day of Resurrection.",
+   "s": "Sahih Muslim 2578",
+   "g": "sahih",
+   "id": 121
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Give the worker his wages before his sweat dries.",
+   "s": "Sunan Ibn Majah 2443 (sahih)",
+   "g": "sahih",
+   "id": 122
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "The truthful, trustworthy merchant will be with the prophets, the truthful and the martyrs.",
+   "s": "Jami‘ at-Tirmidhi 1209 (hasan)",
+   "g": "hasan",
+   "id": 123
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever cheats us is not one of us.",
+   "s": "Sahih Muslim 101",
+   "g": "sahih",
+   "id": 124
+  },
+  {
+   "a": "Prophet Muhammad ﷺ",
+   "t": "Whoever does not thank people has not thanked Allah.",
+   "s": "Sunan Abi Dawud 4811 (sahih)",
+   "g": "sahih",
+   "id": 125
+  },
+  {
+   "a": "Abu Bakr as-Siddiq",
+   "t": "Whoever worshipped Muhammad, know that Muhammad has died. Whoever worshipped Allah, know that Allah is Ever-Living and never dies.",
+   "s": "Sahih al-Bukhari 3668",
+   "g": "sahih",
+   "id": 126
+  },
+  {
+   "a": "Abu Bakr as-Siddiq",
+   "t": "When asked what he had left for his family while giving all he owned: “I have left for them Allah and His Messenger.”",
+   "s": "Jami‘ at-Tirmidhi 3675 (hasan)",
+   "g": "hasan",
+   "id": 127
+  },
+  {
+   "a": "Abu Bakr as-Siddiq",
+   "t": "The weak among you is strong in my sight until I secure his right for him, and the strong among you is weak in my sight until I take the right from him.",
+   "s": "Ibn Hisham, as-Sirah; Ibn Kathir, al-Bidayah (reported)",
+   "g": "reported",
+   "id": 128
+  },
+  {
+   "a": "Abu Bakr as-Siddiq",
+   "t": "Obey me as long as I obey Allah and His Messenger; if I disobey them, you owe me no obedience.",
+   "s": "Ibn Hisham, as-Sirah; Ibn Kathir, al-Bidayah (reported)",
+   "g": "reported",
+   "id": 129
+  },
+  {
+   "a": "Abu Bakr as-Siddiq",
+   "t": "Do not grieve; indeed Allah is with us (about the cave, reciting Qur’an 9:40).",
+   "s": "Sahih al-Bukhari 3653; Sahih Muslim 2381",
+   "g": "sahih",
+   "id": 130
+  },
+  {
+   "a": "‘Umar ibn al-Khattab",
+   "t": "We were the most humiliated of people and Allah gave us honour through Islam. If we seek honour through anything else, Allah will humiliate us.",
+   "s": "al-Hakim 207 (sahih)",
+   "g": "sahih",
+   "id": 131
+  },
+  {
+   "a": "‘Umar ibn al-Khattab",
+   "t": "Take account of yourselves before you are taken to account, and weigh your deeds before they are weighed.",
+   "s": "Jami‘ at-Tirmidhi 2459 (reported from ‘Umar)",
+   "g": "reported",
+   "id": 132
+  },
+  {
+   "a": "‘Umar ibn al-Khattab",
+   "t": "If a mule were to stumble in Iraq, I would fear that Allah would ask me why I did not pave the road for it.",
+   "s": "Hilyat al-Awliya’; reported",
+   "g": "reported",
+   "id": 133
+  },
+  {
+   "a": "‘Umar ibn al-Khattab",
+   "t": "He led the Fajr prayer reciting Surah Yusuf, and the people behind him could hear his sobbing.",
+   "s": "Sahih al-Bukhari, Book of Adhan (Fajr recitation of Surah Yusuf, mu‘allaq)",
+   "g": "reported",
+   "id": 134
+  },
+  {
+   "a": "‘Uthman ibn ‘Affan",
+   "t": "The most noble of you are those who learn the Qur’an and teach it (narrating from the Prophet ﷺ).",
+   "s": "Sahih al-Bukhari 5027",
+   "g": "sahih",
+   "id": 135
+  },
+  {
+   "a": "‘Uthman ibn ‘Affan",
+   "t": "Whoever performs wudu well, his sins leave his body even from beneath his fingernails (narrating from the Prophet ﷺ).",
+   "s": "Sahih Muslim 245",
+   "g": "sahih",
+   "id": 136
+  },
+  {
+   "a": "‘Uthman ibn ‘Affan",
+   "t": "Whoever builds a mosque seeking Allah’s face, Allah will build for him a similar house in Paradise (narrating from the Prophet ﷺ).",
+   "s": "Sahih al-Bukhari 450; Sahih Muslim 533",
+   "g": "sahih",
+   "id": 137
+  },
+  {
+   "a": "‘Ali ibn Abi Talib",
+   "t": "Speak to people according to what they understand. Would you like Allah and His Messenger to be denied?",
+   "s": "Sahih al-Bukhari 127 (mawquf on ‘Ali)",
+   "g": "sahih",
+   "id": 138
+  },
+  {
+   "a": "‘Ali ibn Abi Talib",
+   "t": "The world is departing and the Hereafter is approaching, and each has its children. Be of the children of the Hereafter, and do not be of the children of this world, for today is action without account, and tomorrow is account without action.",
+   "s": "Sahih al-Bukhari, Book of Softening the Hearts (mu‘allaq)",
+   "g": "reported",
+   "id": 139
+  },
+  {
+   "a": "‘Ali ibn Abi Talib",
+   "t": "The pen is lifted from three: the sleeper until he wakes, the child until he matures, and the insane until he recovers (narrating from the Prophet ﷺ).",
+   "s": "Sunan Abi Dawud 4403 (sahih)",
+   "g": "sahih",
+   "id": 140
+  },
+  {
+   "a": "‘Ali ibn Abi Talib",
+   "t": "Obedience is only in what is right (narrating from the Prophet ﷺ).",
+   "s": "Sahih al-Bukhari 7257; Sahih Muslim 1840",
+   "g": "sahih",
+   "id": 141
+  },
+  {
+   "a": "‘Ali ibn Abi Talib",
+   "t": "The Prophet ﷺ said to me: “By Allah, if Allah guides a single man through you, it is better for you than red camels.”",
+   "s": "Sahih al-Bukhari 3009; Sahih Muslim 2406",
+   "g": "sahih",
+   "id": 142
+  },
+  {
+   "a": "Khalid ibn al-Walid",
+   "t": "The Prophet ﷺ named him “a Sword among the Swords of Allah.”",
+   "s": "Sahih al-Bukhari 3757",
+   "g": "sahih",
+   "id": 143
+  },
+  {
+   "a": "Khalid ibn al-Walid",
+   "t": "I have sought death in so many battles; yet here I am dying on my bed. May the eyes of the cowards never sleep.",
+   "s": "Ibn Kathir, al-Bidayah wa’n-Nihayah (reported)",
+   "g": "reported",
+   "id": 144
+  },
+  {
+   "a": "‘A’ishah bint Abi Bakr",
+   "t": "The Prophet ﷺ said: “Whoever is tested with these daughters and treats them well, they will be a shield for him from the Fire.”",
+   "s": "Sahih al-Bukhari 5995; Sahih Muslim 2629",
+   "g": "sahih",
+   "id": 145
+  },
+  {
+   "a": "‘A’ishah bint Abi Bakr",
+   "t": "His character was the Qur’an.",
+   "s": "Sahih Muslim 746",
+   "g": "sahih",
+   "id": 146
+  },
+  {
+   "a": "‘A’ishah bint Abi Bakr",
+   "t": "The most beloved deeds to the Prophet ﷺ were those done consistently.",
+   "s": "Sahih al-Bukhari 6465; Sahih Muslim 782",
+   "g": "sahih",
+   "id": 147
+  },
+  {
+   "a": "‘Abdullah ibn ‘Abbas",
+   "t": "The Prophet ﷺ said to me: “Be mindful of Allah and He will protect you.”",
+   "s": "Jami‘ at-Tirmidhi 2516 (hasan sahih)",
+   "g": "hasan",
+   "id": 148
+  },
+  {
+   "a": "‘Abdullah ibn ‘Umar",
+   "t": "When you reach the evening, do not expect the morning; when you reach the morning, do not expect the evening. Take from your health for your sickness and from your life for your death.",
+   "s": "Sahih al-Bukhari 6416",
+   "g": "sahih",
+   "id": 149
+  },
+  {
+   "a": "‘Abdullah ibn Mas‘ud",
+   "t": "Truthfulness leads to righteousness and righteousness leads to Paradise (narrating from the Prophet ﷺ).",
+   "s": "Sahih al-Bukhari 6094; Sahih Muslim 2607",
+   "g": "sahih",
+   "id": 150
+  },
+  {
+   "a": "‘Abdullah ibn Mas‘ud",
+   "t": "Whoever among you wants to follow, let him follow the Companions of Muhammad, for they were the best of this nation in heart and deepest in knowledge.",
+   "s": "Ibn ‘Abd al-Barr, Jami‘ Bayan al-‘Ilm (reported)",
+   "g": "reported",
+   "id": 151
+  },
+  {
+   "a": "Mu‘adh ibn Jabal",
+   "t": "The Prophet ﷺ said: “O Mu‘adh, by Allah I love you. Do not leave saying after every prayer: Allahumma a‘inni ‘ala dhikrika wa shukrika wa husni ‘ibadatik.”",
+   "s": "Sunan Abi Dawud 1522 (sahih)",
+   "g": "sahih",
+   "id": 152
+  },
+  {
+   "a": "Abu Dharr al-Ghifari",
+   "t": "The Prophet ﷺ advised me: “Fear Allah wherever you are, follow a bad deed with a good one and it will erase it, and treat people with good character.”",
+   "s": "Jami‘ at-Tirmidhi 1987 (hasan)",
+   "g": "hasan",
+   "id": 153
+  },
+  {
+   "a": "Salman al-Farisi",
+   "t": "Your Lord is Generous and Modest; He is shy to turn away empty the hands of His servant when he raises them to Him (narrating from the Prophet ﷺ).",
+   "s": "Sunan Abi Dawud 1488; Tirmidhi 3556 (sahih)",
+   "g": "sahih",
+   "id": 154
+  },
+  {
+   "a": "Anas ibn Malik",
+   "t": "I served the Prophet ﷺ for ten years, and he never said “uff” to me, nor asked why I did something or why I did not.",
+   "s": "Sahih al-Bukhari 6038; Sahih Muslim 2309",
+   "g": "sahih",
+   "id": 155
+  },
+  {
+   "a": "Abu Hurayrah",
+   "t": "The Prophet ﷺ said: “Whoever does not thank people has not thanked Allah.”",
+   "s": "Sunan Abi Dawud 4811 (sahih)",
+   "g": "sahih",
+   "id": 156
+  }
+ ]
+}

@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "note": "Authentic items only. Not included on purpose: 'Allahumma laka sumtu…' and 'Allahumma inni as’aluka bi rahmatika…', whose chains are weak. No fixed wording for the suhoor intention is established, so suhoor offers authentic eating duas and the suhoor reminder instead.",
+ "duas": [
+  {
+   "id": "s-bismillah",
+   "when": "suhoor",
+   "kind": "dua",
+   "ar": "بِسْمِ اللَّهِ",
+   "tr": "Bismillah",
+   "en": "Say “In the name of Allah” before eating. If you forget at the start: “Bismillahi awwalahu wa akhirahu.”",
+   "src": "Jami‘ at-Tirmidhi 1858; Abu Dawud 3767",
+   "grade": "sahih",
+   "default": true
+  },
+  {
+   "id": "s-barik",
+   "when": "suhoor",
+   "kind": "dua",
+   "ar": "اللَّهُمَّ بَارِكْ لَنَا فِيهِ وَأَطْعِمْنَا خَيْرًا مِنْهُ",
+   "tr": "Allahumma barik lana fihi wa at‘imna khayran minhu",
+   "en": "O Allah, bless this food for us and feed us better than it.",
+   "src": "Jami‘ at-Tirmidhi 3455; Abu Dawud 3730",
+   "grade": "hasan",
+   "default": false
+  },
+  {
+   "id": "s-reminder",
+   "when": "suhoor",
+   "kind": "reminder",
+   "ar": "تَسَحَّرُوا فَإِنَّ فِي السُّحُورِ بَرَكَةً",
+   "tr": "Tasahharu fa inna fis-suhuri barakah",
+   "en": "Take suhoor, for in suhoor there is blessing. (A reminder; the Prophet ﷺ taught no fixed wording for the fasting intention.)",
+   "src": "Sahih al-Bukhari 1923; Sahih Muslim 1095",
+   "grade": "sahih",
+   "default": true
+  },
+  {
+   "id": "s-after",
+   "when": "suhoor",
+   "kind": "dua",
+   "ar": "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+   "tr": "Alhamdulillahil-ladhi at‘amani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah",
+   "en": "Praise be to Allah who fed me this and provided it for me without any might or power from myself. (After eating.)",
+   "src": "Sunan Abi Dawud 4023; Jami‘ at-Tirmidhi 3458",
+   "grade": "hasan",
+   "default": false
+  },
+  {
+   "id": "s-quran-201",
+   "when": "suhoor",
+   "kind": "dua",
+   "ar": "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+   "tr": "Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina ‘adhaban-nar",
+   "en": "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire. (The dua the Prophet ﷺ made most often.)",
+   "src": "Qur’an 2:201; Sahih al-Bukhari 4522",
+   "grade": "sahih",
+   "default": false
+  },
+  {
+   "id": "s-zidni",
+   "when": "suhoor",
+   "kind": "dua",
+   "ar": "رَبِّ زِدْنِي عِلْمًا",
+   "tr": "Rabbi zidni ‘ilma",
+   "en": "My Lord, increase me in knowledge.",
+   "src": "Qur’an 20:114",
+   "grade": "quran",
+   "default": false
+  },
+  {
+   "id": "i-dhahaba",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ",
+   "tr": "Dhahaba az-zama’u wabtallatil-‘uruqu wa thabatal-ajru in sha’ Allah",
+   "en": "The thirst has gone, the veins are moistened, and the reward is confirmed, if Allah wills.",
+   "src": "Sunan Abi Dawud 2357",
+   "grade": "hasan",
+   "default": true
+  },
+  {
+   "id": "i-dates",
+   "when": "iftar",
+   "kind": "reminder",
+   "ar": "كَانَ يُفْطِرُ قَبْلَ أَنْ يُصَلِّيَ عَلَى رُطَبَاتٍ فَإِنْ لَمْ تَكُنْ رُطَبَاتٌ فَتَمَرَاتٌ",
+   "tr": "Kana yufṭiru qabla an yuṣalliya ‘ala ruṭabat",
+   "en": "The Prophet ﷺ used to break his fast with fresh dates before praying; if there were none, with dry dates, and if none, with sips of water. (A reminder.)",
+   "src": "Sunan Abi Dawud 2356; Jami‘ at-Tirmidhi 696",
+   "grade": "hasan",
+   "default": true
+  },
+  {
+   "id": "i-taqabbal",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+   "tr": "Rabbana taqabbal minna innaka antas-Sami‘ul-‘Alim",
+   "en": "Our Lord, accept this from us; You are the All-Hearing, the All-Knowing.",
+   "src": "Qur’an 2:127",
+   "grade": "quran",
+   "default": false
+  },
+  {
+   "id": "i-quran-201",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+   "tr": "Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina ‘adhaban-nar",
+   "en": "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.",
+   "src": "Qur’an 2:201; Sahih al-Bukhari 4522",
+   "grade": "sahih",
+   "default": false
+  },
+  {
+   "id": "i-after",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+   "tr": "Alhamdulillahil-ladhi at‘amani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah",
+   "en": "Praise be to Allah who fed me this and provided it for me without any might or power from myself. (After eating.)",
+   "src": "Sunan Abi Dawud 4023; Jami‘ at-Tirmidhi 3458",
+   "grade": "hasan",
+   "default": false
+  },
+  {
+   "id": "i-host",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "أَفْطَرَ عِنْدَكُمُ الصَّائِمُونَ وَأَكَلَ طَعَامَكُمُ الْأَبْرَارُ وَصَلَّتْ عَلَيْكُمُ الْمَلَائِكَةُ",
+   "tr": "Aftara ‘indakumus-sa’imun wa akala ta‘amakumul-abrar wa sallat ‘alaykumul-mala’ikah",
+   "en": "May the fasting break their fast with you, may the righteous eat your food, and may the angels send blessings upon you. (Said to a host.)",
+   "src": "Sunan Abi Dawud 3854",
+   "grade": "sahih",
+   "default": false
+  },
+  {
+   "id": "i-afw",
+   "when": "iftar",
+   "kind": "dua",
+   "ar": "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي",
+   "tr": "Allahumma innaka ‘afuwwun tuhibbul-‘afwa fa‘fu ‘anni",
+   "en": "O Allah, You are Forgiving and love forgiveness, so forgive me. (The dua taught for the last nights of Ramadan.)",
+   "src": "Jami‘ at-Tirmidhi 3513; Ibn Majah 3850",
+   "grade": "sahih",
+   "default": false
+  }
+ ]
+}

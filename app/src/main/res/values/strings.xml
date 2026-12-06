@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Naseem</string>
+    <string name="widget_next_label">Naseem · Next prayer</string>
+    <string name="widget_meal_label">Naseem · Suhoor &amp; Iftar</string>
+    <string name="widget_quote_label">Naseem · Daily quote</string>
+    <string name="widget_next_desc">The next prayer and today\'s times.</string>
+    <string name="widget_meal_desc">Suhoor and Iftar times for today.</string>
+    <string name="widget_quote_desc">A sourced saying of the Prophet ﷺ or a Companion, new every day.</string>
+</resources>

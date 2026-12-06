@@ -1,0 +1,60 @@
+package app.naseem
+
+import android.app.Application
+import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.naseem.core.Place
+import app.naseem.data.SettingsRepo
+import app.naseem.data.UserSettings
+import app.naseem.location.Locator
+import app.naseem.notify.Adhan
+import app.naseem.widget.WidgetUpdater
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class AppVm(app: Application) : AndroidViewModel(app) {
+    val repo = SettingsRepo(app)
+
+    /** null until the first read from disk. */
+    val settings: StateFlow<UserSettings?> = repo.flow.map<UserSettings, UserSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
+        viewModelScope.launch {
+            repo.flow
+                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.use24, it.hijriOffset, it.suhoorDuas, it.iftarDuas) }
+                .distinctUntilChanged()
+                .collect {
+                    runCatching { Adhan.reschedule(getApplication()) }
+                    runCatching { WidgetUpdater.updateAll(getApplication()) }
+                }
+        }
+    }
+
+    fun edit(block: (MutablePreferences) -> Unit) {
+        viewModelScope.launch { repo.update(block) }
+    }
+
+    fun setPlace(p: Place) {
+        viewModelScope.launch { repo.setPlace(p) }
+    }
+
+    /** Uses the device position (permission must already be granted). Returns an error message or null. */
+    fun useDeviceLocation(ctx: Context, done: (String?) -> Unit) {
+        viewModelScope.launch {
+            val fix = runCatching { Locator.fix(ctx) }.getOrNull()
+            if (fix == null) {
+                done("Could not get a location fix. Check that location is on, or search for your city.")
+            } else {
+                repo.setPlace(Locator.placeFromFix(ctx, fix))
+                done(null)
+            }
+        }
+    }
+}

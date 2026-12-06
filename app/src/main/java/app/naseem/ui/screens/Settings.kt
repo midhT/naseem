@@ -1,0 +1,235 @@
+package app.naseem.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardActions
+import app.naseem.AppVm
+import app.naseem.core.Methods
+import app.naseem.core.Place
+import app.naseem.core.Prayer
+import app.naseem.data.Keys
+import app.naseem.data.UserSettings
+import app.naseem.location.Locator
+import app.naseem.ui.AccentNames
+import app.naseem.ui.Body
+import app.naseem.ui.Chip
+import app.naseem.ui.Eyebrow
+import app.naseem.ui.GlassCard
+import app.naseem.ui.LocalPalette
+import app.naseem.ui.PillButton
+import app.naseem.ui.TopBar
+import app.naseem.ui.palette
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Place>>(emptyList()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun search() {
+        if (query.trim().length < 2) return
+        busy = true; status = null
+        scope.launch {
+            val r = runCatching { Locator.search(query) }
+            busy = false
+            r.onSuccess { results = it; status = if (it.isEmpty()) "No place found. Try another spelling." else null }
+            r.onFailure { status = "Search needs an internet connection." }
+        }
+    }
+
+    val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { g ->
+        if (g.values.any { it }) {
+            busy = true; status = "Finding your position…"
+            vm.useDeviceLocation(ctx) { err -> busy = false; status = err }
+        } else status = "Location permission denied. You can search for a city instead."
+    }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    fun toggleNotify(i: Int, on: Boolean) {
+        if (on && Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        vm.edit { it[Keys.NOTIFY] = if (on) s.notify or (1 shl i) else s.notify and (1 shl i).inv() }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Settings", back)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+
+            Section("Location") {
+                Body(s.place?.let { "${it.name}\n${"%.3f".format(it.lat)}°, ${"%.3f".format(it.lng)}° · ${it.zoneId}" + (if (it.elevation > 1) " · ${it.elevation.toInt()} m" else "") } ?: "Not set", muted = s.place == null)
+                PillButton(if (busy) "Please wait…" else "Use my current location") {
+                    if (busy) return@PillButton
+                    val fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) { busy = true; status = "Finding your position…"; vm.useDeviceLocation(ctx) { err -> busy = false; status = err } }
+                    else locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
+                TextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text("Search any city in the world") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { search() }),
+                    colors = TextFieldDefaults.colors(focusedContainerColor = p.surface2, unfocusedContainerColor = p.surface2, focusedTextColor = p.text, unfocusedTextColor = p.text, focusedIndicatorColor = p.accent, unfocusedIndicatorColor = p.line),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                PillButton("Search", filled = false) { search() }
+                status?.let { Body(it, muted = true, size = 13) }
+                results.forEach { r ->
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).clickable { vm.setPlace(r); results = emptyList(); query = ""; status = "Location set." }.padding(12.dp)) {
+                        Column { Text(r.name, color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp); Body("${r.zoneId}${if (r.elevation > 1) " · ${r.elevation.toInt()} m" else ""}", muted = true, size = 12) }
+                    }
+                }
+            }
+
+            Section("Calculation method") {
+                Body("Automatic picks a method for your coordinates. It is a starting point; choose the method your local mosque or authority follows.", muted = true, size = 13)
+                ChipRow {
+                    Chip("Automatic", s.method < 0) { vm.edit { it[Keys.METHOD] = -1 } }
+                    Methods.names.forEachIndexed { i, n -> Chip(n, s.method == i) { vm.edit { it[Keys.METHOD] = i } } }
+                }
+                val shown = s.place?.let { Methods.resolve(s.method, it) } ?: s.method.takeIf { it >= 0 }
+                if (shown != null) Body("${Methods.names[shown]} — ${Methods.angles[shown]}${if (s.method < 0) " (automatic)" else ""}", size = 13)
+                Eyebrow("Asr")
+                ChipRow { Chip("Standard (Shafi‘i, Maliki, Hanbali)", !s.hanafi) { vm.edit { it[Keys.HANAFI] = false } }; Chip("Hanafi", s.hanafi) { vm.edit { it[Keys.HANAFI] = true } } }
+                Eyebrow("Far north / far south")
+                ChipRow {
+                    listOf("By latitude", "None", "Middle of night", "One seventh", "Angle based").forEachIndexed { i, n ->
+                        Chip(n, s.highLat == i - 1) { vm.edit { it[Keys.HIGH_LAT] = i - 1 } }
+                    }
+                }
+            }
+
+            Section("Fine-tune (minutes)") {
+                Body("Add or subtract minutes for each time, for example to match a local timetable.", muted = true, size = 13)
+                Prayer.entries.forEach { pr ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pr.label, color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Stepper(s.adjust[pr.ordinal], -30, 30) { v -> vm.edit { it[Keys.ADJUST] = s.adjust.toMutableList().also { l -> l[pr.ordinal] = v }.joinToString(",") } }
+                    }
+                }
+            }
+
+            Section("Hijri date") {
+                Body("Shift the Hijri date by whole days to match your local moon sighting.", muted = true, size = 13)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Day offset", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Stepper(s.hijriOffset, -2, 2) { v -> vm.edit { it[Keys.HIJRI_OFFSET] = v } }
+                }
+            }
+
+            Section("Reminders") {
+                Body("A notification when the time begins. No audio is played in this version.", muted = true, size = 13)
+                Prayer.entries.forEach { pr ->
+                    val on = s.notify and (1 shl pr.ordinal) != 0
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pr.label, color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Switch(checked = on, onCheckedChange = { toggleNotify(pr.ordinal, it) })
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    Body("For on-the-minute delivery, allow “Alarms & reminders” for this app.", muted = true, size = 12)
+                    PillButton("Open alarm permission", filled = false) {
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
+
+            Section("Appearance") {
+                Eyebrow("Theme")
+                ChipRow { listOf("System", "Dark", "Light").forEachIndexed { i, n -> Chip(n, s.theme == i) { vm.edit { it[Keys.THEME] = i } } } }
+                Eyebrow("Accent")
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AccentNames.forEachIndexed { i, n ->
+                        val c = palette(p.dark, i).accent
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape).background(c)
+                                .border(BorderStroke(if (s.accent == i) 3.dp else 1.dp, if (s.accent == i) p.text else p.line), CircleShape)
+                                .clickable { vm.edit { it[Keys.ACCENT] = i } },
+                        )
+                    }
+                }
+                Body(AccentNames.getOrElse(s.accent) { "" }, muted = true, size = 12)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("24-hour clock", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Switch(checked = s.use24, onCheckedChange = { v -> vm.edit { it[Keys.USE24] = v } })
+                }
+            }
+
+            Section("About") {
+                Body("Naseem is free and open source, and not for sale. Prayer times are computed on your device by a Rust core (no internet needed). The internet is used only to search cities (Open-Meteo), and to fetch Quran text (alquran.cloud) and recitation audio (everyayah.com).", size = 13)
+                Body("Prayer times are a calculation, not a ruling. Check them against your local authority.", muted = true, size = 12)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Eyebrow(title)
+        GlassCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
+    }
+}
+
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
+
+@Composable
+private fun Stepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("−", false) { if (value > min) onChange(value - 1) }
+        Text(if (value > 0) "+$value" else "$value", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.width(40.dp))
+        Chip("+", false) { if (value < max) onChange(value + 1) }
+    }
+}

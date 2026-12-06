@@ -1,0 +1,14 @@
+[package]
+name = "naseem-core"
+version = "0.1.0"
+edition = "2021"
+description = "Naseem logic core: prayer times and Qibla. No dependencies, so it builds anywhere (Android NDK, WASM, desktop)."
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
