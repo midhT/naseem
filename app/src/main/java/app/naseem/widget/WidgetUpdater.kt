@@ -6,7 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
 import androidx.glance.GlanceId
+import androidx.glance.LocalContext
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -69,8 +71,10 @@ private fun relative(from: ZonedDateTime, to: ZonedDateTime): String {
 
 @Composable
 private fun Shell(p: Palette, content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
     Column(
-        GlanceModifier.fillMaxSize().background(cp(p.surface)).cornerRadius(18.dp).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+        GlanceModifier.fillMaxSize().background(cp(p.surface)).cornerRadius(18.dp).padding(14.dp)
+            .clickable(actionStartActivity(Intent(ctx, MainActivity::class.java))),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) { content() }
 }

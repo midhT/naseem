@@ -9,7 +9,7 @@ data class DhikrGroup(val id: String, val title: String, val items: List<Dhikr>)
 data class Quote(val id: Int, val text: String, val author: String, val source: String, val grade: String)
 data class Dua(val id: String, val `when`: String, val kind: String, val arabic: String, val translit: String, val meaning: String, val source: String, val grade: String, val isDefault: Boolean)
 
-/** Bundled content (assets/*.json), parsed once. */
+/** Bundled content (the JSON files in assets), parsed once. */
 object Content {
     private fun read(ctx: Context, name: String): JSONObject =
         JSONObject(ctx.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() })
