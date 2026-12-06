@@ -65,6 +65,9 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
     val p = LocalPalette.current
     val place = s.place
     val now = rememberNow()
+    val next by remember(place, s.config) {
+        derivedStateOf { place?.let { PrayerEngine.next(now.value, it, s.config) } }
+    }
 
     LazyColumn(
         Modifier.fillMaxWidth(),
@@ -84,9 +87,6 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
         if (place == null) {
             item { SetLocationCard(vm, openSettings) }
         } else {
-            val next by remember(place, s.config) {
-                derivedStateOf { PrayerEngine.next(now.value, place, s.config) }
-            }
             item { HeroCard(next, now, s, place.zone.id) }
             item { TimesCard(s, now) }
             item { NightAndMethodCard(s) }
