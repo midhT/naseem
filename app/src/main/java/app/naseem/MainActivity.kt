@@ -56,7 +56,9 @@ import app.naseem.ui.shell.LiquidNavigationPill
 import app.naseem.ui.shell.collapsedNavPill
 import app.naseem.ui.shell.collapsingNavBar
 import app.naseem.ui.shell.rememberChromeCollapseState
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.CompositionLocalProvider
 import app.naseem.ui.LocalBottomInset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -119,7 +121,7 @@ fun Root(vm: AppVm = viewModel()) {
         val collapse = rememberChromeCollapseState(enabled = !fullPlayer)
         LaunchedEffect(tab, sub) { collapse.expand() }
         val navBlock = 80.dp
-        val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val reserve = navBlock + navInset + if (player.active) 76.dp else 0.dp
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
