@@ -38,7 +38,7 @@ import app.naseem.ui.Heading
 import app.naseem.ui.LocalPalette
 
 @Composable
-fun AdhkarScreen() {
+fun AdhkarScreen(haptics: Boolean = true) {
     val ctx = LocalContext.current
     val groups = remember { Content.adhkar(ctx) }
     var open by remember { mutableStateOf<DhikrGroup?>(null) }
@@ -46,12 +46,12 @@ fun AdhkarScreen() {
     val o = open
     if (o != null) {
         BackHandler { open = null }
-        GroupScreen(o) { open = null }
+        GroupScreen(o, haptics) { open = null }
         return
     }
     Column(Modifier.fillMaxSize()) {
         Heading("Adhkar", Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 6.dp))
-        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(contentPadding = PaddingValues(20.dp).let { PaddingValues(it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), it.calculateTopPadding(), it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), 20.dp + app.naseem.ui.LocalBottomInset.current) }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(groups, key = { it.id }) { g ->
                 GlassCard(Modifier.fillMaxWidth(), onClick = { open = g }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,23 +70,23 @@ fun AdhkarScreen() {
 }
 
 @Composable
-private fun GroupScreen(g: DhikrGroup, close: () -> Unit) {
+private fun GroupScreen(g: DhikrGroup, haptics: Boolean, close: () -> Unit) {
     val p = LocalPalette.current
-    val haptic = LocalHapticFeedback.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val counts = remember(g.id) { mutableStateMapOf<String, Int>() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip("Back", false, close)
             Heading(g.title)
         }
-        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + app.naseem.ui.LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(g.items, key = { it.id }) { d: Dhikr ->
                 val done = counts[d.id] ?: 0
                 val finished = done >= d.count
                 GlassCard(Modifier.fillMaxWidth(), onClick = {
                     if (!finished) {
                         counts[d.id] = done + 1
-                        haptic.performHapticFeedback(if (done + 1 >= d.count) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                        if (done + 1 >= d.count) app.naseem.ui.Haptics.done(ctx, haptics) else app.naseem.ui.Haptics.tick(ctx, haptics)
                     } else counts[d.id] = 0
                 }) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

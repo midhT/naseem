@@ -7,6 +7,9 @@ import org.json.JSONObject
 import java.io.File
 
 data class Surah(val number: Int, val arabic: String, val english: String, val meaning: String, val ayahs: Int, val revelation: String)
+/** One ayah as it appears on a Mushaf page; [surah] says which surah it belongs to. */
+data class PageAyah(val surah: Int, val surahEnglish: String, val surahArabic: String, val number: Int, val arabic: String, val translation: String)
+
 data class Ayah(val number: Int, val arabic: String, val translation: String)
 
 /** Quran text from alquran.cloud (Uthmani text + Sahih International), cached on the device after the first read. */
@@ -48,7 +51,39 @@ class QuranRepo(private val ctx: Context) {
         }
     }
 
+    /** The 604 pages of the Madani Mushaf (Uthmani text with Sahih International), grouped exactly as printed. */
+    suspend fun page(n: Int): List<PageAyah> {
+        val data = cached("page_$n.json", "https://api.alquran.cloud/v1/page/$n/editions/quran-uthmani,en.sahih").getJSONArray("data")
+        val ar = data.getJSONObject(0).getJSONArray("ayahs")
+        val en = data.getJSONObject(1).getJSONArray("ayahs")
+        return (0 until ar.length()).map { i ->
+            val a = ar.getJSONObject(i)
+            val sr = a.getJSONObject("surah")
+            val num = a.getInt("numberInSurah")
+            val surah = sr.getInt("number")
+            var text = a.getString("text")
+            if (num == 1 && surah != 1 && surah != 9) {
+                val parts = text.split(" ")
+                if (parts.size > 4 && parts[0].startsWith("بِسْمِ")) text = parts.drop(4).joinToString(" ")
+            }
+            PageAyah(surah, sr.optString("englishName"), sr.optString("name"), num, text.trim(), en.getJSONObject(i).getString("text"))
+        }
+    }
+
     fun isCached(surah: Int) = File(dir, "surah_$surah.json").exists()
+}
+
+/** Where each of the 30 juz begins: surah, ayah. */
+val JuzStart = listOf(
+    1 to 1, 2 to 142, 2 to 253, 3 to 93, 4 to 24, 4 to 148, 5 to 82, 6 to 111, 7 to 88, 8 to 41, 9 to 93, 11 to 6, 12 to 53, 15 to 1, 17 to 1,
+    18 to 75, 21 to 1, 23 to 1, 25 to 21, 27 to 56, 29 to 1, 33 to 31, 36 to 28, 39 to 32, 41 to 47, 46 to 1, 51 to 31, 58 to 1, 67 to 1, 78 to 1,
+)
+
+/** Saved places, stored as one string: "a:2:255" = surah 2 ayah 255, "p:77" = Mushaf page 77. */
+object Bookmarks {
+    fun all(raw: String): List<String> = raw.split(';').filter { it.isNotBlank() }
+    fun has(raw: String, key: String) = key in all(raw)
+    fun toggle(raw: String, key: String): String = all(raw).let { l -> (if (key in l) l - key else l + key).joinToString(";") }
 }
 
 object Reciters {

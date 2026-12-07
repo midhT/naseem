@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
@@ -56,8 +56,9 @@ import app.naseem.ui.shell.LiquidNavigationPill
 import app.naseem.ui.shell.collapsedNavPill
 import app.naseem.ui.shell.collapsingNavBar
 import app.naseem.ui.shell.rememberChromeCollapseState
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import app.naseem.ui.LocalBottomInset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -65,7 +66,8 @@ import app.naseem.ui.screens.AdhkarScreen
 import app.naseem.ui.screens.CalendarScreen
 import app.naseem.ui.screens.FastingScreen
 import app.naseem.ui.screens.HomeScreen
-import app.naseem.ui.screens.MoreScreen
+import app.naseem.ui.ProfileScreen
+import app.naseem.ui.Onboarding
 import app.naseem.ui.screens.QiblaScreen
 import app.naseem.ui.screens.QuotesScreen
 import app.naseem.ui.screens.QuranScreen
@@ -85,7 +87,7 @@ private val navItems = listOf(
     LiquidNavigationItem("Quran", Icons.Rounded.MenuBook),
     LiquidNavigationItem("Adhkar", Icons.Rounded.Spa),
     LiquidNavigationItem("Qibla", Icons.Rounded.Explore),
-    LiquidNavigationItem("More", Icons.Rounded.Apps),
+    LiquidNavigationItem("Profile", Icons.Rounded.Person),
 )
 
 @Composable
@@ -96,8 +98,12 @@ fun Root(vm: AppVm = viewModel()) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF111314)))
         return
     }
-    NaseemTheme(st.theme, st.accent) {
+    NaseemTheme(st.theme, st.accent, st.amoled, st.accentHue) {
         val p = LocalPalette.current
+        if (!st.onboarded) {
+            Onboarding(vm, st) { vm.edit { it[Keys.ONBOARDED] = true } }
+            return@NaseemTheme
+        }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var sub by rememberSaveable { mutableStateOf<String?>(null) }
         BackHandler(enabled = sub != null) { sub = null }
@@ -113,10 +119,12 @@ fun Root(vm: AppVm = viewModel()) {
         val collapse = rememberChromeCollapseState(enabled = !fullPlayer)
         LaunchedEffect(tab, sub) { collapse.expand() }
         val navBlock = 80.dp
-        val reserve = navBlock + if (player.active) 76.dp else 0.dp
+        val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val reserve = navBlock + navInset + if (player.active) 76.dp else 0.dp
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
             Box(Modifier.fillMaxSize().liquefiable(liquidState).background(p.bg).nestedScroll(collapse.connection)) {
+                CompositionLocalProvider(LocalBottomInset provides reserve) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val open = sub
@@ -130,14 +138,14 @@ fun Root(vm: AppVm = viewModel()) {
                                 else -> sub = null
                             }
                         } else when (tab) {
-                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" })
+                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { tab = 4; sub = null })
                             1 -> QuranScreen(vm, st)
-                            2 -> AdhkarScreen()
+                            2 -> AdhkarScreen(st.haptics)
                             3 -> QiblaScreen(st) { sub = "settings" }
-                            else -> MoreScreen { sub = it }
+                            else -> ProfileScreen(vm, st) { sub = it }
                         }
                     }
-                    Spacer(Modifier.navigationBarsPadding().height(reserve))
+                }
                 }
             }
             Box(Modifier.fillMaxSize()) {

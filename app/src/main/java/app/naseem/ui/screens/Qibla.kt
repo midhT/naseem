@@ -53,7 +53,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val place = s.place
-    Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 20.dp + app.naseem.ui.LocalBottomInset.current), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Heading("Qibla", Modifier.fillMaxWidth())
         if (place == null) {
             Body("Set your location first so the direction to the Kaaba can be calculated.", muted = true)

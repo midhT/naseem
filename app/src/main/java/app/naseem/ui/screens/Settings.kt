@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -101,7 +103,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopBar("Settings", back)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp + app.naseem.ui.LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(18.dp)) {
 
             Section("Location") {
                 Body(s.place?.let { "${it.name}\n${"%.3f".format(it.lat)}°, ${"%.3f".format(it.lng)}° · ${it.zoneId}" + (if (it.elevation > 1) " · ${it.elevation.toInt()} m" else "") } ?: "Not set", muted = s.place == null)
@@ -185,10 +187,17 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
             Section("Appearance") {
                 Eyebrow("Theme")
                 ChipRow { listOf("System", "Dark", "Light").forEachIndexed { i, n -> Chip(n, s.theme == i) { vm.edit { it[Keys.THEME] = i } } } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AMOLED black", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("True black in dark mode, so OLED screens switch pixels off. Turn off for a softer graphite on LCD screens.", muted = true, size = 12)
+                    }
+                    Switch(checked = s.amoled, onCheckedChange = { v -> vm.edit { it[Keys.AMOLED] = v } })
+                }
                 Eyebrow("Accent")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AccentNames.forEachIndexed { i, n ->
-                        val c = palette(p.dark, i).accent
+                        val c = palette(p.dark, i, s.amoled, s.accentHue).accent
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).background(c)
                                 .border(BorderStroke(if (s.accent == i) 3.dp else 1.dp, if (s.accent == i) p.text else p.line), CircleShape)
@@ -197,6 +206,20 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     }
                 }
                 Body(AccentNames.getOrElse(s.accent) { "" }, muted = true, size = 12)
+                if (s.accent == 5) {
+                    Body("Hue", muted = true, size = 12)
+                    Slider(
+                        value = s.accentHue.toFloat(), onValueChange = { v -> vm.edit { it[Keys.ACCENT_HUE] = v.toInt() } }, valueRange = 0f..359f,
+                        colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Haptic feedback", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("A short tick on each Tasbeeh and Adhkar count.", muted = true, size = 12)
+                    }
+                    Switch(checked = s.haptics, onCheckedChange = { v -> vm.edit { it[Keys.HAPTICS] = v } })
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("24-hour clock", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Switch(checked = s.use24, onCheckedChange = { v -> vm.edit { it[Keys.USE24] = v } })

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.naseem.core.Place
@@ -41,6 +42,15 @@ object Keys {
     val QURAN_SURAH = intPreferencesKey("quran_surah")
     val QURAN_AYAH = intPreferencesKey("quran_ayah")
     val RECITER = intPreferencesKey("reciter")
+    val QURAN_PAGE = intPreferencesKey("quran_page")
+    val AMOLED = booleanPreferencesKey("amoled")
+    val ACCENT_HUE = intPreferencesKey("accent_hue")
+    val NAME = stringPreferencesKey("name")
+    val PHOTO = longPreferencesKey("photo_version")
+    val ONBOARDED = booleanPreferencesKey("onboarded")
+    val HAPTICS = booleanPreferencesKey("haptics")
+    /** Semicolon list: "a:2:255" is an ayah bookmark (surah:ayah), "p:77" a Mushaf page. */
+    val BOOKMARKS = stringPreferencesKey("bookmarks")
 }
 
 data class UserSettings(
@@ -65,6 +75,17 @@ data class UserSettings(
     val quranSurah: Int = 1,
     val quranAyah: Int = 1,
     val reciter: Int = 0,
+    /** Pure black surfaces for OLED screens; off = soft graphite. Only affects dark mode. */
+    val quranPage: Int = 1,
+    val amoled: Boolean = false,
+    /** 0..359, used when [accent] is the Custom entry. */
+    val accentHue: Int = 160,
+    val name: String = "",
+    /** Bumped each time the profile picture changes, so the image reloads. 0 = no picture. */
+    val photo: Long = 0,
+    val onboarded: Boolean = false,
+    val haptics: Boolean = true,
+    val bookmarks: String = "",
 ) {
     val config: PrayerConfig get() = PrayerConfig(method, hanafi, highLat, adjust)
 }
@@ -112,6 +133,14 @@ class SettingsRepo(private val ctx: Context) {
             quranSurah = p[Keys.QURAN_SURAH] ?: 1,
             quranAyah = p[Keys.QURAN_AYAH] ?: 1,
             reciter = p[Keys.RECITER] ?: 0,
+            quranPage = p[Keys.QURAN_PAGE] ?: 1,
+            amoled = p[Keys.AMOLED] ?: false,
+            accentHue = p[Keys.ACCENT_HUE] ?: 160,
+            name = p[Keys.NAME] ?: "",
+            photo = p[Keys.PHOTO] ?: 0L,
+            onboarded = p[Keys.ONBOARDED] ?: false,
+            haptics = p[Keys.HAPTICS] ?: true,
+            bookmarks = p[Keys.BOOKMARKS] ?: "",
         )
     }
 }

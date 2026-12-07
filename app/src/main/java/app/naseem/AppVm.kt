@@ -32,7 +32,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
         viewModelScope.launch {
             repo.flow
-                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.use24, it.hijriOffset, it.suhoorDuas, it.iftarDuas) }
+                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.amoled, it.accentHue, it.use24, it.hijriOffset, it.suhoorDuas, it.iftarDuas) }
                 .distinctUntilChanged()
                 .collect {
                     runCatching { Adhan.reschedule(getApplication()) }

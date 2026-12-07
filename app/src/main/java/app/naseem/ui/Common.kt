@@ -37,11 +37,26 @@ import java.time.format.DateTimeFormatter
 
 val CardShape = RoundedCornerShape(22.dp)
 
+/**
+ * Height of the floating glass chrome (nav bar, mini-player, system bar) at the bottom. Pages scroll underneath it so the glass has real content
+ * to show through; each scrolling screen adds this to its bottom content padding so the last item can still be reached.
+ */
+val LocalBottomInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
+
 /** Liquid-glass card (tint, top light, rim light; see [liquidGlass]). No backdrop blur, by design: it is what lags on low-end phones. */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
     val p = LocalPalette.current
     var m = modifier.liquidGlass(CardShape, p.dark, p.surface)
+    if (onClick != null) m = m.clickable(onClick = onClick)
+    Box(m.padding(padding)) { content() }
+}
+
+/** A plain solid card: surface colour and a hairline, no sheen or rim light. Used for reading screens, where gradients distract. */
+@Composable
+fun FlatCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    var m = modifier.clip(CardShape).background(p.surface).border(BorderStroke(1.dp, p.line), CardShape)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m.padding(padding)) { content() }
 }

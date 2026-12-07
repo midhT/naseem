@@ -56,7 +56,7 @@ internal fun widgetPalette(ctx: Context, s: UserSettings): Palette {
         2 -> false
         else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
-    return palette(dark, s.accent)
+    return palette(dark, s.accent, s.amoled, s.accentHue)
 }
 
 private fun cp(c: Color) = ColorProvider(c)

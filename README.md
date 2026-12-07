@@ -54,3 +54,5 @@ GPL-3.0 (see `LICENSE`). The navigation bar, its lens/highlight, the scroll-coll
 `app/src/main/java/app/naseem/ui/shell/` are adapted from [LastWave](https://github.com/Clash-Projects/lastwave-native)
 (GPL-3.0, Clash Projects); each of those files says so in its header. The glass shader itself comes from the
 [liquid](https://github.com/FletchMcKee/liquid) library (Apache-2.0). The sky, the player and everything else are Naseem's own.
+
+See `PARITY.md` for what has and has not been ported from the web app.

@@ -51,7 +51,7 @@ fun CalendarScreen(s: UserSettings, back: () -> Unit) {
     val first = remember(year, month, s.hijriOffset) { Hijri.toGregorian(year, month, 1, s.hijriOffset) }
     val length = remember(year, month) { Hijri.monthLength(year, month) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = app.naseem.ui.LocalBottomInset.current)) {
         TopBar("Calendar", back)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

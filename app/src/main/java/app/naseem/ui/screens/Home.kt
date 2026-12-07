@@ -44,6 +44,15 @@ import app.naseem.core.PrayerEngine
 import app.naseem.data.Content
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
+import app.naseem.ui.BrandHeader
+import app.naseem.ui.dayPart
+import app.naseem.ui.salam
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
 import app.naseem.ui.GlassCard
@@ -61,7 +70,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettings: () -> Unit) {
+fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettings: () -> Unit, openProfile: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val place = s.place
@@ -72,25 +81,27 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
 
     LazyColumn(
         Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp + app.naseem.ui.LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item { BrandHeader(s, openProfile, Modifier.padding(top = 6.dp)) }
         item {
-            Column(Modifier.padding(top = 10.dp)) {
-                Eyebrow(place?.name ?: "Naseem")
+            Column {
                 val zone = place?.zone ?: java.time.ZoneId.systemDefault()
                 val today by remember(zone) { derivedStateOf { now.value.withZoneSameInstant(zone).toLocalDate() } }
-                Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                val hour by remember(zone) { derivedStateOf { now.value.withZoneSameInstant(zone).hour } }
+                Text(salam(s.name), color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Body("${dayPart(hour)} · ${today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))}", muted = true)
                 val h = runCatching { Hijri.of(today, s.hijriOffset).toString() }.getOrDefault("")
-                Body(h, muted = true)
+                Body(listOfNotNull(place?.name, h.ifBlank { null }).joinToString(" · "), muted = true, size = 13)
             }
         }
         if (place == null) {
             item { SetLocationCard(vm, openSettings) }
         } else {
             item { LiveSkyCard(s, now) }
-            item { HeroCard(next, now, s, place.zone.id) }
-            item { TimesCard(s, now) }
+            item { CompactNext(next, now, s) }
+            item { FivePrayers(s, now) }
             item { NightAndMethodCard(s) }
         }
         item {
@@ -142,58 +153,56 @@ private fun SetLocationCard(vm: AppVm, openSettings: () -> Unit) {
     }
 }
 
+/** One slim line under the sky: which prayer is next, how long until it, and when. */
 @Composable
-private fun HeroCard(next: NextInfo?, now: State<ZonedDateTime>, s: UserSettings, zoneId: String) {
+private fun CompactNext(next: NextInfo?, now: State<ZonedDateTime>, s: UserSettings) {
     val p = LocalPalette.current
-    GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (next == null) {
-                Body("Prayer times are not available for this place and date. Try a different high-latitude rule in Settings.", muted = true)
-                return@Column
+    if (next == null) {
+        Body("Prayer times are not available for this place and date. Try a different high-latitude rule in Settings.", muted = true)
+        return
+    }
+    val local = now.value.withZoneSameInstant(next.at.zone)
+    val remaining = Duration.between(local, next.at).seconds
+    val total = Duration.between(next.prevAt, next.at).seconds.coerceAtLeast(1)
+    val progress = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
+    val friday = next.prayer == Prayer.DHUHR && next.at.dayOfWeek == DayOfWeek.FRIDAY
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).border(BorderStroke(1.dp, p.line), shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("NEXT", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text(if (friday) "Jumu’ah" else next.prayer.label, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            val local = now.value.withZoneSameInstant(next.at.zone)
-            val remaining = Duration.between(local, next.at).seconds
-            val total = Duration.between(next.prevAt, next.at).seconds.coerceAtLeast(1)
-            val progress = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
-            val friday = next.prayer == Prayer.DHUHR && next.at.dayOfWeek == DayOfWeek.FRIDAY
-            Eyebrow("Next prayer")
-            Box(Modifier.size(250.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(250.dp)) {
-                    val stroke = 10.dp.toPx()
-                    val tl = Offset(stroke / 2, stroke / 2)
-                    val sz = Size(size.width - stroke, size.height - stroke)
-                    drawArc(p.line, 135f, 270f, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
-                    if (progress > 0.003f) drawArc(p.accent, 135f, 270f * progress, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (friday) "Jumu’ah" else next.prayer.label, color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text(next.prayer.arabic, color = p.muted, fontSize = 18.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(countdown(remaining), color = p.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                    Text(clock(next.at, s.use24), color = p.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            Text("in ${countdown(remaining)}", color = p.accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("  ·  ${clock(next.at, s.use24)}", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(p.line)) {
+            Box(Modifier.fillMaxWidth(progress).height(3.dp).background(p.accent))
         }
     }
 }
 
+/** The five daily prayers on a single row; the next one is marked. Sunrise stays in the sky card and the night card. */
 @Composable
-private fun TimesCard(s: UserSettings, now: State<ZonedDateTime>) {
+private fun FivePrayers(s: UserSettings, now: State<ZonedDateTime>) {
     val p = LocalPalette.current
     val place = s.place ?: return
     val zone = place.zone
     val date by remember(zone) { derivedStateOf { now.value.withZoneSameInstant(zone).toLocalDate() } }
     val today = remember(date, place, s.config) { PrayerEngine.schedule(date, place, s.config) }
     val nextPrayer by remember(place, s.config) { derivedStateOf { PrayerEngine.next(now.value, place, s.config)?.prayer } }
-    GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 8.dp, horizontal = 16.dp)) {
-        Column {
-            Prayer.entries.forEach { pr ->
-                val on = pr == nextPrayer
-                Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(pr.label, color = if (on) p.accent else p.text, fontSize = 17.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Text(pr.arabic, color = p.muted, fontSize = 15.sp, modifier = Modifier.padding(end = 16.dp))
-                    Text(clock(today[pr.ordinal], s.use24), color = if (on) p.accent else p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Prayer.entries.filter { it.fard }.forEach { pr ->
+            val on = pr == nextPrayer
+            val shape = RoundedCornerShape(14.dp)
+            Column(
+                Modifier.weight(1f).clip(shape).background(if (on) p.accent else p.surface).border(BorderStroke(1.dp, if (on) p.accent else p.line), shape).padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(pr.label, color = if (on) p.onAccent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
+                Text(clock(today[pr.ordinal], s.use24).replace(" ", "\n"), color = if (on) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 15.sp)
             }
         }
     }

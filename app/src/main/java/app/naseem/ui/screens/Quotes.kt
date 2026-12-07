@@ -33,7 +33,7 @@ fun QuotesScreen(back: () -> Unit) {
     val today = remember { Content.quoteOfDay(ctx) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Daily quotes", back)
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp).let { PaddingValues(it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), it.calculateTopPadding(), it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), 20.dp + app.naseem.ui.LocalBottomInset.current) }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 GlassCard(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

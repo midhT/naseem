@@ -61,7 +61,7 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
         val chosenS = Content.chosenDuas(ctx, "suhoor", s.suhoorDuas)
         val chosenI = Content.chosenDuas(ctx, "iftar", s.iftarDuas)
 
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp).let { PaddingValues(it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), it.calculateTopPadding(), it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), 20.dp + app.naseem.ui.LocalBottomInset.current) }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -56,7 +56,7 @@ private val presets = listOf(
 @Composable
 fun TasbeehScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
     val p = LocalPalette.current
-    val haptic = LocalHapticFeedback.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var count by remember { mutableIntStateOf(s.tasbeehCount) }
     var preset by remember { mutableIntStateOf(s.tasbeehPreset.coerceIn(0, presets.size - 1)) }
     val cur = presets[preset]
@@ -68,7 +68,7 @@ fun TasbeehScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
         vm.edit { it[Keys.TASBEEH_COUNT] = count; it[Keys.TASBEEH_PRESET] = preset; it[Keys.TASBEEH_TARGET] = cur.target }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(bottom = app.naseem.ui.LocalBottomInset.current)) {
         TopBar("Tasbeeh", back)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             presets.forEachIndexed { i, pr -> Chip(pr.name, i == preset) { preset = i; count = 0; rounds = 0 } }
@@ -79,8 +79,8 @@ fun TasbeehScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 Modifier.size(260.dp).clip(CircleShape).background(p.surface).border(BorderStroke(2.dp, if (count >= cur.target) p.accent else p.line), CircleShape)
                     .clickable {
                         count += 1
-                        if (count >= cur.target) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); rounds += 1; count = 0 }
-                        else haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (count >= cur.target) { app.naseem.ui.Haptics.done(ctx, s.haptics); rounds += 1; count = 0 }
+                        else app.naseem.ui.Haptics.tick(ctx, s.haptics)
                     },
                 contentAlignment = Alignment.Center,
             ) {
