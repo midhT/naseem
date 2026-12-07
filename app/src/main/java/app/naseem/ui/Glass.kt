@@ -34,7 +34,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +51,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private fun DrawScope.drawShapeOutline(outline: Outline, brush: Brush, style: DrawStyle = Fill) {
+    when (outline) {
+        is Outline.Rectangle -> drawRect(brush, outline.rect.topLeft, outline.rect.size, style = style)
+        is Outline.Rounded -> drawPath(Path().apply { addRoundRect(outline.roundRect) }, brush, style = style)
+        is Outline.Generic -> drawPath(outline.path, brush, style = style)
+    }
+}
 
 /**
  * Liquid glass, as the web app does it in "Smooth" mode: a near-opaque tint, a faint light from above, a soft shade low down and a thin
@@ -72,10 +84,10 @@ fun Modifier.liquidGlass(shape: Shape, dark: Boolean, tint: Color, rim: Float = 
         val w1 = 1.1.dp.toPx()
         val w2 = .6.dp.toPx()
         onDrawWithContent {
-            drawOutline(outline, sheen)
-            drawOutline(outline, shade)
+            drawShapeOutline(outline, sheen)
+            drawShapeOutline(outline, shade)
             drawContent()
-            drawOutline(outline, rimA, style = Stroke(w1))
-            drawOutline(outline, rimB, style = Stroke(w2))
+            drawShapeOutline(outline, rimA, style = Stroke(w1))
+            drawShapeOutline(outline, rimB, style = Stroke(w2))
         }
     }
