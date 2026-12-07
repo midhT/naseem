@@ -48,6 +48,7 @@ import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
 import app.naseem.ui.GlassCard
 import app.naseem.ui.Hijri
+import app.naseem.ui.LiveSkyCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.clock
@@ -87,6 +88,7 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
         if (place == null) {
             item { SetLocationCard(vm, openSettings) }
         } else {
+            item { LiveSkyCard(s, now) }
             item { HeroCard(next, now, s, place.zone.id) }
             item { TimesCard(s, now) }
             item { NightAndMethodCard(s) }

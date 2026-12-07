@@ -1,8 +1,6 @@
 package app.naseem.ui.screens
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +53,7 @@ import app.naseem.data.QuranRepo
 import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
+import app.naseem.player.AyahPlayer
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.GlassCard
@@ -64,55 +63,6 @@ import app.naseem.ui.PillButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-
-/** Plays one ayah after another from everyayah.com. Playback stops when the reader is closed. */
-class AyahPlayer {
-    var current by mutableIntStateOf(0)
-        private set
-    var loading by mutableStateOf(false)
-        private set
-    var paused by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-    private var mp: MediaPlayer? = null
-    private var surah = 0
-    private var total = 0
-    private var reciter = 0
-
-    fun play(surah: Int, ayah: Int, total: Int, reciter: Int) {
-        this.surah = surah; this.total = total; this.reciter = reciter
-        error = null
-        start(ayah)
-    }
-
-    private fun start(a: Int) {
-        mp?.release(); mp = null
-        current = a; loading = true; paused = false
-        val m = MediaPlayer()
-        mp = m
-        try {
-            m.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
-            m.setDataSource(Reciters.url(reciter, surah, a))
-            m.setOnPreparedListener { loading = false; it.start() }
-            m.setOnCompletionListener { if (a < total) start(a + 1) else stop() }
-            m.setOnErrorListener { _, _, _ -> error = "Audio could not be loaded. Check your connection."; stop(); true }
-            m.prepareAsync()
-        } catch (e: Exception) {
-            error = "Audio could not be loaded."; stop()
-        }
-    }
-
-    fun toggle() {
-        val m = mp ?: return
-        if (paused) { m.start(); paused = false } else { m.pause(); paused = true }
-    }
-
-    fun stop() {
-        mp?.release(); mp = null
-        current = 0; loading = false; paused = false
-    }
-}
 
 @Composable
 fun QuranScreen(vm: AppVm, s: UserSettings) {
@@ -188,13 +138,12 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, cl
     var ayahs by remember { mutableStateOf<List<Ayah>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    val player = remember { AyahPlayer() }
+    val player = vm.player   // app-wide: recitation keeps playing when this reader closes
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var reciter by remember { mutableIntStateOf(s.reciter) }
     var showReciters by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) { onDispose { player.stop() } }
     LaunchedEffect(surah.number, retry) {
         error = null
         try {
@@ -211,9 +160,9 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, cl
         }
     }
     // follow the recitation
-    LaunchedEffect(player.current) {
+    LaunchedEffect(player.current, player.surah) {
         val a = player.current
-        if (a > 0) state.animateScrollToItem(a.coerceAtMost((ayahs?.size ?: 1)))
+        if (a > 0 && player.surah == surah.number) state.animateScrollToItem(a.coerceAtMost((ayahs?.size ?: 1)))
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -229,11 +178,11 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, cl
             Box(
                 Modifier.size(46.dp).clip(RoundedCornerShape(50)).background(p.accent).clickable {
                     val list = ayahs ?: return@clickable
-                    if (player.current == 0) player.play(surah.number, 1, list.size, reciter) else player.toggle()
+                    if (player.current == 0 || player.surah != surah.number) player.play(surah.number, surah.english, 1, list.size, reciter) else player.toggle()
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (player.current != 0 && !player.paused) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play", tint = p.onAccent)
+                Icon(if (player.playing && player.surah == surah.number) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play", tint = p.onAccent)
             }
             Chip(Reciters.names[reciter], false) { showReciters = !showReciters }
             if (player.loading) Body("Loading audio…", muted = true, size = 12)
@@ -244,7 +193,7 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, cl
                     Chip(n, i == reciter) {
                         reciter = i; showReciters = false
                         vm.edit { it[Keys.RECITER] = i }
-                        player.stop()
+                        if (player.active) player.changeReciter(i)
                     }
                 }
             }
@@ -263,10 +212,10 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, cl
                     } else Box(Modifier.size(1.dp))
                 }
                 itemsIndexed(list, key = { _, a -> a.number }) { _, a ->
-                    val playing = player.current == a.number
+                    val playing = player.current == a.number && player.surah == surah.number
                     GlassCard(
                         Modifier.fillMaxWidth(),
-                        onClick = { player.play(surah.number, a.number, list.size, reciter) },
+                        onClick = { player.play(surah.number, surah.english, a.number, list.size, reciter) },
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("${a.number}", color = if (playing) p.accent else p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)

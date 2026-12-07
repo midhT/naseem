@@ -10,6 +10,7 @@ import app.naseem.data.SettingsRepo
 import app.naseem.data.UserSettings
 import app.naseem.location.Locator
 import app.naseem.notify.Adhan
+import app.naseem.player.AyahPlayer
 import app.naseem.widget.WidgetUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,9 @@ import kotlinx.coroutines.launch
 
 class AppVm(app: Application) : AndroidViewModel(app) {
     val repo = SettingsRepo(app)
+
+    /** One player for the whole app, so recitation continues while you move between screens. */
+    val player = AyahPlayer()
 
     /** null until the first read from disk. */
     val settings: StateFlow<UserSettings?> = repo.flow.map<UserSettings, UserSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -56,5 +60,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 done(null)
             }
         }
+    }
+
+    override fun onCleared() {
+        player.stop()
+        super.onCleared()
     }
 }

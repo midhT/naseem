@@ -37,19 +37,11 @@ import java.time.format.DateTimeFormatter
 
 val CardShape = RoundedCornerShape(22.dp)
 
-/**
- * "Glass" surface without a real backdrop blur: a faint top-lit gradient and a hairline edge.
- * Blur costs a lot on low-end GPUs, so it is deliberately not used.
- */
+/** Liquid-glass card (tint, top light, rim light; see [liquidGlass]). No backdrop blur, by design: it is what lags on low-end phones. */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    val top = if (p.dark) Color(0x14FFFFFF) else Color(0x00FFFFFF)
-    var m = modifier
-        .clip(CardShape)
-        .background(p.surface)
-        .background(Brush.verticalGradient(listOf(top, Color.Transparent)))
-        .border(BorderStroke(1.dp, p.line), CardShape)
+    var m = modifier.liquidGlass(CardShape, p.dark, p.surface)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m.padding(padding)) { content() }
 }
