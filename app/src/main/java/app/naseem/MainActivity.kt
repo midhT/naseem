@@ -38,8 +38,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.LaunchedEffect
+import app.naseem.data.Keys
+import app.naseem.ui.FullPlayer
+import app.naseem.ui.MiniPlayer
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.NaseemTheme
+import app.naseem.ui.shell.LiquidNavigationBar
+import app.naseem.ui.shell.LiquidNavigationItem
+import app.naseem.ui.shell.LiquidNavigationPill
+import app.naseem.ui.shell.collapsedNavPill
+import app.naseem.ui.shell.collapsingNavBar
+import app.naseem.ui.shell.rememberChromeCollapseState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import io.github.fletchmckee.liquid.liquefiable
+import io.github.fletchmckee.liquid.rememberLiquidState
 import app.naseem.ui.screens.AdhkarScreen
 import app.naseem.ui.screens.CalendarScreen
 import app.naseem.ui.screens.FastingScreen
@@ -59,14 +80,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val label: String, val icon: ImageVector)
-
-private val tabs = listOf(
-    Tab("Prayer", Icons.Rounded.Home),
-    Tab("Quran", Icons.Rounded.MenuBook),
-    Tab("Adhkar", Icons.Rounded.Spa),
-    Tab("Qibla", Icons.Rounded.Explore),
-    Tab("More", Icons.Rounded.Apps),
+private val navItems = listOf(
+    LiquidNavigationItem("Prayer", Icons.Rounded.Home),
+    LiquidNavigationItem("Quran", Icons.Rounded.MenuBook),
+    LiquidNavigationItem("Adhkar", Icons.Rounded.Spa),
+    LiquidNavigationItem("Qibla", Icons.Rounded.Explore),
+    LiquidNavigationItem("More", Icons.Rounded.Apps),
 )
 
 @Composable
@@ -84,40 +103,63 @@ fun Root(vm: AppVm = viewModel()) {
         BackHandler(enabled = sub != null) { sub = null }
         BackHandler(enabled = sub == null && tab != 0) { tab = 0 }
 
-        Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val open = sub
-                if (open != null) {
-                    when (open) {
-                        "settings" -> SettingsScreen(vm, st) { sub = null }
-                        "tasbeeh" -> TasbeehScreen(vm, st) { sub = null }
-                        "calendar" -> CalendarScreen(st) { sub = null }
-                        "fasting" -> FastingScreen(vm, st) { sub = null }
-                        "quotes" -> QuotesScreen { sub = null }
-                        else -> sub = null
+        var fullPlayer by rememberSaveable { mutableStateOf(false) }
+        val player = vm.player
+        LaunchedEffect(player.active) { if (!player.active) fullPlayer = false }
+        BackHandler(enabled = fullPlayer) { fullPlayer = false }
+
+        // LastWave's chrome: the page is the glass source, the nav bar / pill / mini player sample it, and scrolling collapses them.
+        val liquidState = rememberLiquidState()
+        val collapse = rememberChromeCollapseState(enabled = !fullPlayer)
+        LaunchedEffect(tab, sub) { collapse.expand() }
+        val navBlock = 80.dp
+        val reserve = navBlock + if (player.active) 76.dp else 0.dp
+
+        Box(Modifier.fillMaxSize().background(p.bg)) {
+            Box(Modifier.fillMaxSize().liquefiable(liquidState).background(p.bg).nestedScroll(collapse.connection)) {
+                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        val open = sub
+                        if (open != null) {
+                            when (open) {
+                                "settings" -> SettingsScreen(vm, st) { sub = null }
+                                "tasbeeh" -> TasbeehScreen(vm, st) { sub = null }
+                                "calendar" -> CalendarScreen(st) { sub = null }
+                                "fasting" -> FastingScreen(vm, st) { sub = null }
+                                "quotes" -> QuotesScreen { sub = null }
+                                else -> sub = null
+                            }
+                        } else when (tab) {
+                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" })
+                            1 -> QuranScreen(vm, st)
+                            2 -> AdhkarScreen()
+                            3 -> QiblaScreen(st) { sub = "settings" }
+                            else -> MoreScreen { sub = it }
+                        }
                     }
-                } else when (tab) {
-                    0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" })
-                    1 -> QuranScreen(vm, st)
-                    2 -> AdhkarScreen()
-                    3 -> QiblaScreen(st) { sub = "settings" }
-                    else -> MoreScreen { sub = it }
+                    Spacer(Modifier.navigationBarsPadding().height(reserve))
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().background(p.surface).navigationBarsPadding().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-            ) {
-                tabs.forEachIndexed { i, t ->
-                    val on = tab == i && sub == null
-                    Column(
-                        Modifier.weight(1f).clickable { tab = i; sub = null }.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(t.icon, contentDescription = t.label, tint = if (on) p.accent else p.muted)
-                        Text(t.label, color = if (on) p.accent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
+            Box(Modifier.fillMaxSize()) {
+                if (player.active) {
+                    MiniPlayer(player, liquidState, onOpen = { fullPlayer = true }, lift = navBlock + 4.dp, collapse = collapse.progress, modifier = Modifier.align(Alignment.BottomCenter))
                 }
+                val select: (Int) -> Unit = { i -> tab = i; sub = null }
+                LiquidNavigationBar(
+                    liquidState, navItems, tab, onSelect = select, onScrubSelect = select,
+                    modifier = Modifier.align(Alignment.BottomCenter).collapsingNavBar(collapse.progress),
+                )
+                LiquidNavigationPill(
+                    liquidState, navItems[tab], onClick = { collapse.expand() },
+                    modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress),
+                )
+            }
+            AnimatedVisibility(
+                visible = fullPlayer && player.active,
+                enter = slideInVertically(tween(380)) { it } + fadeIn(tween(240)),
+                exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(200)),
+            ) {
+                FullPlayer(player, onClose = { fullPlayer = false }, onReciter = { i -> vm.edit { it[Keys.RECITER] = i }; player.changeReciter(i) })
             }
         }
     }

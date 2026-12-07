@@ -7,6 +7,12 @@ Not for sale, no ads, no accounts, no tracking.
 > without an Android SDK and has never been built or run. Expect to fix compile errors on the first build — the CI
 > workflow is there to surface them.
 
+## Look and feel
+- **Live sky** on Home: a painted sky that follows the local prayer schedule (night, first light, morning, midday, afternoon, sunset), ported from the web app.
+- **Liquid glass**: floating pill navigation with a lens that follows your finger, plus glass cards with rim light. No backdrop blur (by design, for low-end phones).
+- **Player**: mini bar and full-screen player (wavy seek, ayah skip, reciter, sleep timer). Recitation continues while you browse the app.
+- Launcher icon: the mosque mark from the web app (adaptive, with a themed monochrome version).
+
 ## Architecture
 
 | Layer | Tech | Notes |
@@ -38,10 +44,13 @@ Or push to GitHub and let `.github/workflows/android.yml` build the APK. (Run `g
 
 ## Known limitations
 - Glass look is a gradient and hairline border, **no real backdrop blur** — blur is what makes low-end phones lag.
-- No background adhan audio yet; reminders are notifications.
+- No background adhan audio yet; reminders are notifications. The Quran player has no lock-screen controls or foreground service, so Android may stop it when the app is in the background.
 - Widgets refresh on schedule, after prayer alarms and on settings change, not every minute.
 - Adhkar, duas and quotes show sources and grades but have **not had scholarly review**.
 - Release builds are debug-signed until you add your own key. Never commit keystores.
 
 ## Licence
-Not chosen yet. Pick one (e.g. MIT or GPL-3.0) and add a `LICENSE` file before publishing.
+GPL-3.0 (see `LICENSE`). The navigation bar, its lens/highlight, the scroll-collapse logic and the glass recipe in
+`app/src/main/java/app/naseem/ui/shell/` are adapted from [LastWave](https://github.com/Clash-Projects/lastwave-native)
+(GPL-3.0, Clash Projects); each of those files says so in its header. The glass shader itself comes from the
+[liquid](https://github.com/FletchMcKee/liquid) library (Apache-2.0). The sky, the player and everything else are Naseem's own.
