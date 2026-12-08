@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,8 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val reciters by vm.reciters.collectAsState()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -102,10 +105,24 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Settings", back)
+        val titles = mapOf("loc" to "Location", "calc" to "Prayer calculation", "remind" to "Reminders", "look" to "Appearance", "recite" to "Recitation", "about" to "About")
+        TopBar(titles[page] ?: "Settings") { if (page.isEmpty()) back() else page = "" }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp + app.naseem.ui.LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(18.dp)) {
 
-            Section("Location") {
+            if (page.isEmpty()) {
+                app.naseem.ui.ProfileCard(vm, s)
+                val place = s.place?.name ?: "Not set"
+                val rec = reciters.firstOrNull { it.id == s.reciterId }?.name ?: "Mishari Rashid al-`Afasy"
+                val look = listOf("System", "Dark", "Light").getOrElse(s.theme) { "System" } + (if (s.amoled) " · AMOLED" else "") + " · " + AccentNames.getOrElse(s.accent) { "" }
+                val on = Prayer.entries.count { s.notify and (1 shl it.ordinal) != 0 }
+                MenuRow("Location", place) { page = "loc" }
+                MenuRow("Prayer calculation", "Method, Asr, fine-tune, Hijri date") { page = "calc" }
+                MenuRow("Reminders", if (on == 0) "Off" else "$on of ${Prayer.entries.size} prayers") { page = "remind" }
+                MenuRow("Appearance", look) { page = "look" }
+                MenuRow("Recitation", rec) { page = "recite" }
+                MenuRow("About", "Open source, data sources") { page = "about" }
+            }
+            if (page == "loc") Section("Location") {
                 Body(s.place?.let { "${it.name}\n${"%.3f".format(it.lat)}°, ${"%.3f".format(it.lng)}° · ${it.zoneId}" + (if (it.elevation > 1) " · ${it.elevation.toInt()} m" else "") } ?: "Not set", muted = s.place == null)
                 PillButton(if (busy) "Please wait…" else "Use my current location") {
                     if (busy) return@PillButton
@@ -131,7 +148,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("Calculation method") {
+            if (page == "calc") Section("Calculation method") {
                 Body("Automatic picks a method for your coordinates. It is a starting point; choose the method your local mosque or authority follows.", muted = true, size = 13)
                 ChipRow {
                     Chip("Automatic", s.method < 0) { vm.edit { it[Keys.METHOD] = -1 } }
@@ -149,7 +166,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("Fine-tune (minutes)") {
+            if (page == "calc") Section("Fine-tune (minutes)") {
                 Body("Add or subtract minutes for each time, for example to match a local timetable.", muted = true, size = 13)
                 Prayer.entries.forEach { pr ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +176,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("Hijri date") {
+            if (page == "calc") Section("Hijri date") {
                 Body("Shift the Hijri date by whole days to match your local moon sighting.", muted = true, size = 13)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Day offset", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -167,7 +184,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("Reminders") {
+            if (page == "remind") Section("Reminders") {
                 Body("A notification when the time begins. No audio is played in this version.", muted = true, size = 13)
                 Prayer.entries.forEach { pr ->
                     val on = s.notify and (1 shl pr.ordinal) != 0
@@ -184,7 +201,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("Appearance") {
+            if (page == "look") Section("Appearance") {
                 Eyebrow("Theme")
                 ChipRow { listOf("System", "Dark", "Light").forEachIndexed { i, n -> Chip(n, s.theme == i) { vm.edit { it[Keys.THEME] = i } } } }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -226,10 +243,36 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
             }
 
-            Section("About") {
-                Body("Naseem is free and open source, and not for sale. Prayer times are computed on your device by a Rust core (no internet needed). The internet is used only to search cities (Open-Meteo), and to fetch Quran text (alquran.cloud) and recitation audio (everyayah.com).", size = 13)
+            if (page == "recite") Section("Reciter") {
+                Body("Used for the player and the Quran reader. Word-by-word highlighting follows the recitation timings Quran.com publishes for the reciter; if a surah has none, the player says so.", muted = true, size = 13)
+                if (reciters.isEmpty()) Body("Loading reciters… (needs internet the first time)", muted = true, size = 13)
+                reciters.forEach { rc ->
+                    val sel = rc.id == s.reciterId
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { vm.edit { it[Keys.RECITER_ID] = rc.id }; if (vm.player.active) vm.player.changeReciter(rc) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(rc.name, color = if (sel) p.accent else p.text, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                        if (sel) Text("✓", color = p.accent, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (page == "about") Section("About") {
+                Body("Naseem is free and open source, and not for sale. Prayer times are computed on your device by a Rust core (no internet needed). The internet is used only to search cities (Open-Meteo), and to fetch Quran text (alquran.cloud) and recitation audio and timings (Quran.com). The player and wavy seek bar are adapted from LastWave (GPL-3.0).", size = 13)
                 Body("Prayer times are a calculation, not a ruling. Check them against your local authority.", muted = true, size = 12)
             }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    app.naseem.ui.FlatCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Body(subtitle, muted = true, size = 13)
+            }
+            Text("›", color = p.muted, fontSize = 24.sp)
         }
     }
 }
@@ -238,7 +281,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Eyebrow(title)
-        GlassCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
+        app.naseem.ui.FlatCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
     }
 }
 

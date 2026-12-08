@@ -86,9 +86,74 @@ object Bookmarks {
     fun toggle(raw: String, key: String): String = all(raw).let { l -> (if (key in l) l - key else l + key).joinToString(";") }
 }
 
+data class Reciter(val id: String, val name: String)
+
+/** One verse of a recitation: where it starts and ends in the surah recording and, per word, [position, from, to] in milliseconds. */
+class VerseTiming(val ayah: Int, val from: Int, val to: Int, private val segments: List<IntArray>) {
+    fun wordAt(ms: Int): Int = segments.lastOrNull { it[1] <= ms && it[2] >= ms }?.get(0) ?: segments.lastOrNull { it[1] <= ms }?.get(0) ?: 0
+}
+
+class Recitation(val audioUrl: String, val verses: List<VerseTiming>) {
+    fun verseAt(ms: Int): VerseTiming? = verses.lastOrNull { it.from <= ms } ?: verses.firstOrNull()
+}
+
+/** Reciters and recordings from the Quran.com public API (api.quran.com/api/v4), cached on the device. */
 object Reciters {
-    val names = listOf("Mishary Alafasy", "Abdul Basit (Murattal)", "Mahmoud Khalil Al-Husary", "Abdur-Rahman As-Sudais", "Saud Ash-Shuraim", "Mohamed Siddiq Al-Minshawi")
-    val folders = listOf("Alafasy_128kbps", "Abdul_Basit_Murattal_192kbps", "Husary_128kbps", "Abdurrahmaan_As-Sudais_192kbps", "Saood_ash-Shuraym_128kbps", "Minshawy_Murattal_128kbps")
-    fun url(reciter: Int, surah: Int, ayah: Int): String =
-        "https://everyayah.com/data/${folders[reciter.coerceIn(0, folders.size - 1)]}/%03d%03d.mp3".format(surah, ayah)
+    private const val API = "https://api.quran.com/api/v4"
+    val default = Reciter("7", "Mishari Rashid al-`Afasy")
+    private val memory = HashMap<String, Recitation>()
+    private val wordMemory = HashMap<String, List<Pair<Int, String>>>()
+
+    /** The reciter list, cached for a week; falls back to the default if offline the first time. */
+    suspend fun list(ctx: Context): List<Reciter> = withContext(Dispatchers.IO) {
+        val f = File(ctx.filesDir, "reciters.json")
+        val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 86_400_000L
+        val text = if (fresh) f.readText() else runCatching { Http.get("$API/resources/chapter_reciters?language=en").also { f.writeText(it) } }.getOrNull() ?: f.takeIf { it.exists() }?.readText()
+        val arr = text?.let { runCatching { JSONObject(it).getJSONArray("reciters") }.getOrNull() } ?: return@withContext listOf(default)
+        val out = (0 until arr.length()).mapNotNull { i ->
+            val r = arr.getJSONObject(i)
+            val base = (r.optString("name").ifBlank { r.optString("reciter_name") }).trim()
+            if (base.isBlank()) return@mapNotNull null
+            val style = r.optJSONObject("style")?.optString("name").orEmpty().ifBlank { r.optString("recitation_style") }
+            Reciter(r.get("id").toString(), if (style.isNotBlank() && !base.contains(style)) "$base · $style" else base)
+        }
+        if (out.none { it.id == default.id }) listOf(default) + out else out
+    }
+
+    /** Full-surah audio with verse and word timings. Throws if the network fails; an empty verse list means that reciter has no timings. */
+    suspend fun recitation(reciterId: String, surah: Int): Recitation = withContext(Dispatchers.IO) {
+        val key = "$reciterId:$surah"
+        memory[key]?.let { return@withContext it }
+        val f = JSONObject(Http.get("$API/chapter_recitations/$reciterId/$surah?segments=true")).getJSONObject("audio_file")
+        var url = f.optString("audio_url")
+        if (url.isNotBlank() && !url.startsWith("http")) url = if (url.startsWith("//")) "https:$url" else "https://verses.quran.com/${url.trimStart('/')}"
+        val stamps = f.optJSONArray("timestamps") ?: f.optJSONArray("verse_timings") ?: org.json.JSONArray()
+        val verses = (0 until stamps.length()).mapNotNull { i ->
+            val t = stamps.getJSONObject(i)
+            val vk = t.optString("verse_key")
+            val ayah = vk.substringAfter(':', "").toIntOrNull() ?: return@mapNotNull null
+            val seg = t.optJSONArray("segments") ?: org.json.JSONArray()
+            val segs = (0 until seg.length()).mapNotNull { j ->
+                val a = seg.optJSONArray(j) ?: return@mapNotNull null
+                if (a.length() < 3) null else intArrayOf(a.optInt(0), a.optInt(1), a.optInt(2))
+            }
+            val from = t.optInt("timestamp_from", segs.minOfOrNull { it[1] } ?: 0)
+            val to = t.optInt("timestamp_to", segs.maxOfOrNull { it[2] } ?: from)
+            VerseTiming(ayah, from, to, segs)
+        }.sortedBy { it.from }
+        Recitation(url, verses).also { if (url.isNotBlank() && verses.isNotEmpty()) memory[key] = it }
+    }
+
+    /** The words of one ayah (Uthmani, numbered as in the timings), so the recited word can be highlighted. Null if it can't be fetched. */
+    suspend fun words(surah: Int, ayah: Int): List<Pair<Int, String>>? = withContext(Dispatchers.IO) {
+        val key = "$surah:$ayah"
+        wordMemory[key]?.let { return@withContext it }
+        runCatching {
+            val arr = JSONObject(Http.get("$API/verses/by_key/$key?words=true&word_fields=text_uthmani")).getJSONObject("verse").getJSONArray("words")
+            (0 until arr.length()).mapNotNull { i ->
+                val w = arr.getJSONObject(i)
+                if (w.optString("char_type_name") != "word") null else w.optInt("position") to w.optString("text_uthmani")
+            }.also { if (it.isNotEmpty()) wordMemory[key] = it }
+        }.getOrNull()
+    }
 }

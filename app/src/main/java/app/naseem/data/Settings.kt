@@ -42,6 +42,7 @@ object Keys {
     val QURAN_SURAH = intPreferencesKey("quran_surah")
     val QURAN_AYAH = intPreferencesKey("quran_ayah")
     val RECITER = intPreferencesKey("reciter")
+    val RECITER_ID = stringPreferencesKey("reciter_id")
     val QURAN_PAGE = intPreferencesKey("quran_page")
     val AMOLED = booleanPreferencesKey("amoled")
     val ACCENT_HUE = intPreferencesKey("accent_hue")
@@ -77,6 +78,8 @@ data class UserSettings(
     val reciter: Int = 0,
     /** Pure black surfaces for OLED screens; off = soft graphite. Only affects dark mode. */
     val quranPage: Int = 1,
+    /** Quran.com reciter id; 7 is Mishari Alafasy. */
+    val reciterId: String = "7",
     val amoled: Boolean = false,
     /** 0..359, used when [accent] is the Custom entry. */
     val accentHue: Int = 160,
@@ -134,6 +137,7 @@ class SettingsRepo(private val ctx: Context) {
             quranAyah = p[Keys.QURAN_AYAH] ?: 1,
             reciter = p[Keys.RECITER] ?: 0,
             quranPage = p[Keys.QURAN_PAGE] ?: 1,
+            reciterId = p[Keys.RECITER_ID] ?: "7",
             amoled = p[Keys.AMOLED] ?: false,
             accentHue = p[Keys.ACCENT_HUE] ?: 160,
             name = p[Keys.NAME] ?: "",

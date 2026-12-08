@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,10 @@ import app.naseem.ui.screens.AdhkarScreen
 import app.naseem.ui.screens.CalendarScreen
 import app.naseem.ui.screens.FastingScreen
 import app.naseem.ui.screens.HomeScreen
-import app.naseem.ui.ProfileScreen
+import app.naseem.ui.screens.MoreScreen
+import app.naseem.ui.screens.ZakatScreen
+import app.naseem.ui.screens.DuaLibraryScreen
+import app.naseem.ui.screens.HadithScreen
 import app.naseem.ui.Onboarding
 import app.naseem.ui.screens.QiblaScreen
 import app.naseem.ui.screens.QuotesScreen
@@ -89,7 +93,7 @@ private val navItems = listOf(
     LiquidNavigationItem("Quran", Icons.Rounded.MenuBook),
     LiquidNavigationItem("Adhkar", Icons.Rounded.Spa),
     LiquidNavigationItem("Qibla", Icons.Rounded.Explore),
-    LiquidNavigationItem("Profile", Icons.Rounded.Person),
+    LiquidNavigationItem("More", Icons.Rounded.Apps),
 )
 
 @Composable
@@ -137,14 +141,17 @@ fun Root(vm: AppVm = viewModel()) {
                                 "calendar" -> CalendarScreen(st) { sub = null }
                                 "fasting" -> FastingScreen(vm, st) { sub = null }
                                 "quotes" -> QuotesScreen { sub = null }
+                                "zakat" -> ZakatScreen(st) { sub = null }
+                                "duas" -> DuaLibraryScreen { sub = null }
+                                "hadith" -> HadithScreen { sub = null }
                                 else -> sub = null
                             }
                         } else when (tab) {
-                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { tab = 4; sub = null })
+                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { sub = "settings" })
                             1 -> QuranScreen(vm, st)
                             2 -> AdhkarScreen(st.haptics)
                             3 -> QiblaScreen(st) { sub = "settings" }
-                            else -> ProfileScreen(vm, st) { sub = it }
+                            else -> MoreScreen { sub = it }
                         }
                     }
                 }
@@ -169,7 +176,8 @@ fun Root(vm: AppVm = viewModel()) {
                 enter = slideInVertically(tween(380)) { it } + fadeIn(tween(240)),
                 exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(200)),
             ) {
-                FullPlayer(player, onClose = { fullPlayer = false }, onReciter = { i -> vm.edit { it[Keys.RECITER] = i }; player.changeReciter(i) })
+                val recs by vm.reciters.collectAsState()
+                FullPlayer(player, recs, onClose = { fullPlayer = false }, onReciter = { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; player.changeReciter(r) })
             }
         }
     }

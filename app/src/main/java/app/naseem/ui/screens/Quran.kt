@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -220,8 +221,14 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
     val player = vm.player   // app-wide: recitation keeps playing when this reader closes
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var reciter by remember { mutableIntStateOf(s.reciter) }
+    val reciters by vm.reciters.collectAsState()
+    val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     var showReciters by remember { mutableStateOf(false) }
+    var words by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
+    LaunchedEffect(player.surah, player.current) {
+        words = null
+        if (player.current > 0 && player.surah == surah.number) words = Reciters.words(player.surah, player.current)
+    }
 
     LaunchedEffect(surah.number, retry) {
         error = null
@@ -263,20 +270,10 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
             ) {
                 Icon(if (player.playing && player.surah == surah.number) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play", tint = p.onAccent)
             }
-            Chip(Reciters.names[reciter], false) { showReciters = !showReciters }
+            Chip(reciter.name, false) { showReciters = true }
             if (player.loading) Body("Loading audio…", muted = true, size = 12)
         }
-        if (showReciters) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Reciters.names.forEachIndexed { i, n ->
-                    Chip(n, i == reciter) {
-                        reciter = i; showReciters = false
-                        vm.edit { it[Keys.RECITER] = i }
-                        if (player.active) player.changeReciter(i)
-                    }
-                }
-            }
-        }
+        if (showReciters) app.naseem.ui.ReciterDialog(reciters, reciter.id, { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; if (player.active) player.changeReciter(r) }) { showReciters = false }
         player.error?.let { Body(it, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), muted = true, size = 13) }
         val list = ayahs
         when {
@@ -303,7 +300,8 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
                                 Text("${a.number}", color = if (playing) p.accent else p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Text(if (marked) "★" else "☆", color = if (marked) p.accent else p.muted, fontSize = 22.sp, modifier = Modifier.clickable { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, key) } }.padding(6.dp))
                             }
-                            Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = 28.sp, lineHeight = 52.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
+                            if (playing && !words.isNullOrEmpty()) app.naseem.ui.ReciteText(a.arabic, words, player.word, p.text, p.accent, 28, Modifier.fillMaxWidth())
+                            else Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = 28.sp, lineHeight = 52.sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
                             Body(a.translation, muted = true, size = 15)
                         }
                     }
@@ -344,6 +342,8 @@ private fun PageReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List
     var retry by remember { mutableIntStateOf(0) }
     var showEn by rememberSaveable { mutableStateOf(false) }
     val player = vm.player
+    val reciters by vm.reciters.collectAsState()
+    val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     val state = rememberLazyListState()
     val key = "p:$page"
     val saved = Bookmarks.has(s.bookmarks, key)
@@ -401,7 +401,7 @@ private fun PageReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List
                                                 styles = TextLinkStyles(style = SpanStyle(color = color)),
                                                 linkInteractionListener = {
                                                     val total = surahs.getOrNull(a.surah - 1)?.ayahs
-                                                    if (total != null) player.play(a.surah, a.surahEnglish, a.number, total, s.reciter)
+                                                    if (total != null) player.play(a.surah, a.surahEnglish, a.number, total, reciter)
                                                 },
                                             ),
                                         ) { append(a.arabic + " \uFD3F" + arabicDigits(a.number) + "\uFD3E  ") }
