@@ -1,5 +1,9 @@
 package app.naseem
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -133,8 +137,15 @@ fun Root(vm: AppVm = viewModel()) {
                 CompositionLocalProvider(LocalBottomInset provides reserve) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        val open = sub
-                        if (open != null) {
+                        AnimatedContent(
+                            targetState = (sub ?: "") + "|" + tab,
+                            transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120)) },
+                            label = "screen",
+                        ) { key ->
+                            val open = key.substringBefore('|').ifEmpty { null }
+                            val shownTab = key.substringAfter('|').toIntOrNull() ?: 0
+                            Box(Modifier.fillMaxSize()) {
+                                                if (open != null) {
                             when (open) {
                                 "settings" -> SettingsScreen(vm, st) { sub = null }
                                 "tasbeeh" -> TasbeehScreen(vm, st) { sub = null }
@@ -146,12 +157,14 @@ fun Root(vm: AppVm = viewModel()) {
                                 "hadith" -> HadithScreen { sub = null }
                                 else -> sub = null
                             }
-                        } else when (tab) {
+                        } else when (shownTab) {
                             0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { sub = "settings" })
                             1 -> QuranScreen(vm, st)
                             2 -> AdhkarScreen(st.haptics)
                             3 -> QiblaScreen(st) { sub = "settings" }
                             else -> MoreScreen { sub = it }
+                        }
+                            }
                         }
                     }
                 }
@@ -164,12 +177,22 @@ fun Root(vm: AppVm = viewModel()) {
                 val select: (Int) -> Unit = { i -> tab = i; sub = null }
                 LiquidNavigationBar(
                     liquidState, navItems, tab, onSelect = select, onScrubSelect = select,
-                    modifier = Modifier.align(Alignment.BottomCenter).collapsingNavBar(collapse.progress),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(
+                        if (player.active) Modifier.collapsingNavBar(collapse.progress)
+                        else Modifier.graphicsLayer {
+                            val k = 1f - .24f * collapse.progress()
+                            scaleX = k; scaleY = k
+                            transformOrigin = TransformOrigin(.5f, 1f)
+                            translationY = 6.dp.toPx() * collapse.progress()
+                        },
+                    ),
                 )
-                LiquidNavigationPill(
-                    liquidState, navItems[tab], onClick = { collapse.expand() },
-                    modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress),
-                )
+                if (player.active) {
+                    LiquidNavigationPill(
+                        liquidState, navItems[tab], onClick = { collapse.expand() },
+                        modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress),
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = fullPlayer && player.active,

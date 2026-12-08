@@ -52,6 +52,10 @@ object Keys {
     val HAPTICS = booleanPreferencesKey("haptics")
     /** Semicolon list: "a:2:255" is an ayah bookmark (surah:ayah), "p:77" a Mushaf page. */
     val BOOKMARKS = stringPreferencesKey("bookmarks")
+    val QURAN_FONT = intPreferencesKey("quran_font")
+    val QURAN_MODE = intPreferencesKey("quran_mode")
+    val QURAN_WBW = booleanPreferencesKey("quran_wbw")
+    val QURAN_TR = booleanPreferencesKey("quran_tr")
 }
 
 data class UserSettings(
@@ -89,6 +93,11 @@ data class UserSettings(
     val onboarded: Boolean = false,
     val haptics: Boolean = true,
     val bookmarks: String = "",
+    val quranFont: Int = 28,
+    /** 0 = translation (verse by verse), 1 = reading (Mushaf pages). */
+    val quranMode: Int = 0,
+    val quranWbw: Boolean = false,
+    val quranTr: Boolean = true,
 ) {
     val config: PrayerConfig get() = PrayerConfig(method, hanafi, highLat, adjust)
 }
@@ -145,6 +154,10 @@ class SettingsRepo(private val ctx: Context) {
             onboarded = p[Keys.ONBOARDED] ?: false,
             haptics = p[Keys.HAPTICS] ?: true,
             bookmarks = p[Keys.BOOKMARKS] ?: "",
+            quranFont = p[Keys.QURAN_FONT] ?: 28,
+            quranMode = p[Keys.QURAN_MODE] ?: 0,
+            quranWbw = p[Keys.QURAN_WBW] ?: false,
+            quranTr = p[Keys.QURAN_TR] ?: true,
         )
     }
 }

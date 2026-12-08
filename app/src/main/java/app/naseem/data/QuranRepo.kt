@@ -8,7 +8,10 @@ import java.io.File
 
 data class Surah(val number: Int, val arabic: String, val english: String, val meaning: String, val ayahs: Int, val revelation: String)
 /** One ayah as it appears on a Mushaf page; [surah] says which surah it belongs to. */
-data class PageAyah(val surah: Int, val surahEnglish: String, val surahArabic: String, val number: Int, val arabic: String, val translation: String)
+data class PageAyah(val surah: Int, val surahEnglish: String, val surahArabic: String, val number: Int, val arabic: String, val translation: String, val juz: Int = 0)
+
+/** One word of an ayah with its English gloss (Quran.com word-by-word). [pos] matches the recitation timings. */
+data class QWord(val pos: Int, val arabic: String, val gloss: String)
 
 data class Ayah(val number: Int, val arabic: String, val translation: String)
 
@@ -66,8 +69,42 @@ class QuranRepo(private val ctx: Context) {
                 val parts = text.split(" ")
                 if (parts.size > 4 && parts[0].startsWith("بِسْمِ")) text = parts.drop(4).joinToString(" ")
             }
-            PageAyah(surah, sr.optString("englishName"), sr.optString("name"), num, text.trim(), en.getJSONObject(i).getString("text"))
+            PageAyah(surah, sr.optString("englishName"), sr.optString("name"), num, text.trim(), en.getJSONObject(i).getString("text"), a.optInt("juz"))
         }
+    }
+
+    /** Word-by-word for a whole surah: ayah number -> words (Quran.com v4). Cached after the first read. */
+    suspend fun wordsOf(surah: Int): Map<Int, List<QWord>> = withContext(Dispatchers.IO) {
+        val f = File(dir, "words_$surah.json")
+        val body = if (f.exists() && f.length() > 0) f.readText() else {
+            val b = Http.get("https://api.quran.com/api/v4/verses/by_chapter/$surah?words=true&word_fields=text_uthmani&language=en&per_page=300")
+            if (JSONObject(b).optJSONArray("verses") == null) throw java.io.IOException("Word data unavailable")
+            f.writeText(b); b
+        }
+        val verses = JSONObject(body).getJSONArray("verses")
+        val out = LinkedHashMap<Int, List<QWord>>()
+        for (i in 0 until verses.length()) {
+            val v = verses.getJSONObject(i)
+            val ayah = v.optInt("verse_number", i + 1)
+            val ws = v.optJSONArray("words") ?: continue
+            val list = ArrayList<QWord>()
+            for (j in 0 until ws.length()) {
+                val w = ws.getJSONObject(j)
+                if (w.optString("char_type_name") != "word") continue
+                list += QWord(w.optInt("position"), w.optString("text_uthmani"), w.optJSONObject("translation")?.optString("text").orEmpty())
+            }
+            out[ayah] = list
+        }
+        out
+    }
+
+    /** Which Madani Mushaf page an ayah is on (alquran.cloud), remembered per ayah. */
+    suspend fun pageOf(surah: Int, ayah: Int): Int = withContext(Dispatchers.IO) {
+        val f = File(dir, "pageof_${surah}_$ayah.txt")
+        if (f.exists()) f.readText().trim().toIntOrNull()?.let { return@withContext it }
+        val n = JSONObject(Http.get("https://api.alquran.cloud/v1/ayah/$surah:$ayah")).getJSONObject("data").getInt("page")
+        f.writeText(n.toString())
+        n
     }
 
     fun isCached(surah: Int) = File(dir, "surah_$surah.json").exists()

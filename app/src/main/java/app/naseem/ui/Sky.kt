@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -123,11 +124,19 @@ private val STARS = listOf(
 @Composable
 fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
     val phase = state.phase
+    val pal = LocalPalette.current
+    val accent = pal.accent
+    val ground = pal.bg
+    // The sky is tinted by the app's own accent and theme: the same phases, but the colours come from the palette the person picked.
+    fun adapt(c: Color, k: Float = .20f): Color {
+        val tinted = lerp(c, accent, k)
+        return if (pal.dark) lerp(tinted, ground, .22f) else lerp(tinted, Color.White, .10f)
+    }
     val spec = tween<Color>(900)
-    val top by animateColorAsState(phase.top, spec, label = "top")
-    val mid by animateColorAsState(phase.mid, spec, label = "mid")
-    val bottom by animateColorAsState(phase.bottom, spec, label = "bottom")
-    val sunC by animateColorAsState(phase.sun, spec, label = "sun")
+    val top by animateColorAsState(adapt(phase.top), spec, label = "top")
+    val mid by animateColorAsState(adapt(phase.mid), spec, label = "mid")
+    val bottom by animateColorAsState(adapt(phase.bottom), spec, label = "bottom")
+    val sunC by animateColorAsState(adapt(phase.sun, .12f), spec, label = "sun")
     val glow by animateColorAsState(phase.sunGlow, spec, label = "glow")
     val fspec = tween<Float>(900)
     val sunA by animateFloatAsState(phase.sunAlpha, fspec, label = "sunA")
@@ -158,7 +167,7 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
             val full = Path().apply { addOval(Rect(Offset(c.x - r + (-9f * d), c.y - r + 3f * d), Size(2 * r, 2 * r))) }
             val cut = Path().apply { addOval(Rect(Offset(c.x - r, c.y - r), Size(2 * r, 2 * r))) }
             val moon = Path.combine(PathOperation.Difference, full, cut)
-            drawPath(moon, Color(0xFFA7C6B1).copy(alpha = moonA))
+            drawPath(moon, lerp(Color(0xFFF2F4EF), accent, .25f).copy(alpha = moonA))
         }
 
         // sun on its arc: left to right between sunrise and Maghrib, highest at midday
@@ -184,10 +193,10 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
             p.close()
             drawPath(p, color)
         }
-        ridge(-.05f * w, .60f * w, 1f, listOf(0f to 1f, 0f to .65f, .18f to .58f, .37f to .72f, .55f to .24f, .73f to .57f, 1f to .42f, 1f to 1f), Color(0x730B1910))
-        ridge(w - .55f * w + .07f * w, .55f * w, .8f, listOf(0f to 1f, 0f to .65f, .24f to .47f, .42f to .63f, .58f to .12f, .76f to .50f, 1f to .40f, 1f to 1f), Color(0x9E081410))
-        drawOval(Color(0xFF0A120D), topLeft = Offset(-.15f * w, h - 76f * d), size = Size(1.3f * w, 130f * d))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x420A120D)), startY = h - 48f * d, endY = h), topLeft = Offset(0f, h - 48f * d), size = Size(w, 48f * d))
+        ridge(-.05f * w, .60f * w, 1f, listOf(0f to 1f, 0f to .65f, .18f to .58f, .37f to .72f, .55f to .24f, .73f to .57f, 1f to .42f, 1f to 1f), lerp(ground, accent, .10f).copy(alpha = .45f))
+        ridge(w - .55f * w + .07f * w, .55f * w, .8f, listOf(0f to 1f, 0f to .65f, .24f to .47f, .42f to .63f, .58f to .12f, .76f to .50f, 1f to .40f, 1f to 1f), lerp(ground, accent, .06f).copy(alpha = .62f))
+        drawOval(ground, topLeft = Offset(-.15f * w, h - 76f * d), size = Size(1.3f * w, 130f * d))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, ground.copy(alpha = .26f)), startY = h - 48f * d, endY = h), topLeft = Offset(0f, h - 48f * d), size = Size(w, 48f * d))
     }
 }
 
