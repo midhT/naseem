@@ -43,20 +43,19 @@ val CardShape = RoundedCornerShape(22.dp)
  */
 val LocalBottomInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
-/** Liquid-glass card (tint, top light, rim light; see [liquidGlass]). No backdrop blur, by design: it is what lags on low-end phones. */
+/**
+ * The standard card: a solid surface with a hairline edge that gets slightly stronger when the card can be pressed. No sheen, no corner light, no
+ * gradient, so it reads the same on LCD and AMOLED and costs nothing to draw. (Liquid glass is kept for the floating navigation and player only.)
+ */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
-    val p = LocalPalette.current
-    var m = modifier.liquidGlass(CardShape, p.dark, p.surface)
-    if (onClick != null) m = m.clickable(onClick = onClick)
-    Box(m.padding(padding)) { content() }
+    FlatCard(modifier, onClick, padding, content)
 }
 
-/** A plain solid card: surface colour and a hairline, no sheen or rim light. Used for reading screens, where gradients distract. */
 @Composable
 fun FlatCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    var m = modifier.clip(CardShape).background(p.surface).border(BorderStroke(1.dp, p.line), CardShape)
+    var m = modifier.clip(CardShape).background(p.surface).border(BorderStroke(if (onClick != null) 1.2.dp else 1.dp, if (onClick != null) p.line.copy(alpha = (p.line.alpha * 1.6f).coerceAtMost(0.5f)) else p.line), CardShape)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m.padding(padding)) { content() }
 }

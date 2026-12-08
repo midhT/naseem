@@ -32,6 +32,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,19 +102,27 @@ fun Avatar(s: UserSettings, size: Dp, modifier: Modifier = Modifier, onClick: ((
     }
 }
 
-/** NASEEM / DAILY ADHKAR on the left and the profile picture on the right, like the web app's header. */
+/**
+ * Top bar of Home: your picture on the left (opens Settings), the Naseem mark and name centred, and a light/dark switch on the right.
+ */
 @Composable
-fun BrandHeader(s: UserSettings, onProfile: () -> Unit, modifier: Modifier = Modifier) {
+fun BrandHeader(s: UserSettings, vm: AppVm, onProfile: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(p.text), contentAlignment = Alignment.Center) {
-            Text("ن", color = p.bg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Box(modifier.fillMaxWidth().height(44.dp)) {
+        Avatar(s, 40.dp, Modifier.align(Alignment.CenterStart), onClick = onProfile)
+        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF050505)), contentAlignment = Alignment.Center) {
+                Image(painterResource(app.naseem.R.drawable.ic_launcher_fg), null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
+            }
+            Text("NASEEM", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("NASEEM", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Text("DAILY ADHKAR", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Box(
+            Modifier.align(Alignment.CenterEnd).size(40.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape)
+                .clickable { vm.edit { it[Keys.THEME] = if (p.dark) 2 else 1 } },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(if (p.dark) androidx.compose.material.icons.Icons.Rounded.LightMode else androidx.compose.material.icons.Icons.Rounded.DarkMode, if (p.dark) "Switch to light theme" else "Switch to dark theme", tint = p.text, modifier = Modifier.size(20.dp))
         }
-        Avatar(s, 38.dp, onClick = onProfile)
     }
 }
 
@@ -122,59 +136,41 @@ fun rememberPhotoPicker(vm: AppVm): () -> Unit {
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
+/** Keeps its own text while you type and saves a moment after you stop, so the saved value never fights the cursor. */
 @Composable
-fun NameField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun NameField(initial: String, onCommit: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "Your name") {
     val p = LocalPalette.current
+    var text by rememberSaveable { mutableStateOf(initial) }
+    LaunchedEffect(text) {
+        if (text != initial) { kotlinx.coroutines.delay(500); onCommit(text.trim()) }
+    }
     BasicTextField(
-        value = value, onValueChange = { if (it.length <= 40) onChange(it) }, singleLine = true,
+        value = text, onValueChange = { if (it.length <= 40) text = it }, singleLine = true,
         textStyle = TextStyle(color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(p.accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 14.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.Center) {
-                if (value.isEmpty()) Text("Your name", color = p.muted, fontSize = 18.sp)
+                if (text.isEmpty()) Text(hint, color = p.muted, fontSize = 18.sp)
                 inner()
             }
         },
     )
 }
 
-private data class Entry(val id: String, val title: String, val note: String)
-
-private val entries = listOf(
-    Entry("fasting", "Suhoor & Iftar", "Today's fasting times and duas"),
-    Entry("tasbeeh", "Tasbeeh", "Counter with common dhikr presets"),
-    Entry("calendar", "Calendar", "Hijri and Gregorian, with occasions"),
-    Entry("quotes", "Daily quotes", "Sourced sayings, new every day"),
-    Entry("settings", "Settings", "Location, calculation method, appearance, reminders"),
-)
-
-/** Replaces the old "More" tab: who you are, then everything else. */
+/** Who you are: picture, name and the greeting. Sits at the top of Settings, which is where everything personal now lives. */
 @Composable
-fun ProfileScreen(vm: AppVm, s: UserSettings, open: (String) -> Unit) {
+fun ProfileCard(vm: AppVm, s: UserSettings) {
     val p = LocalPalette.current
     val pick = rememberPhotoPicker(vm)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 20.dp + LocalBottomInset.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Avatar(s, 104.dp, onClick = pick)
+            Avatar(s, 96.dp, onClick = pick)
             Text(if (s.photo > 0) "Change picture" else "Add a picture", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = pick).padding(4.dp))
-            Text(salam(s.name), color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(salam(s.name), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Body(dayPart(LocalTime.now().hour), muted = true, size = 14)
             NameField(s.name, { v -> vm.edit { it[Keys.NAME] = v } })
-        }
-        entries.forEach { e ->
-            GlassCard(Modifier.fillMaxWidth(), onClick = { open(e.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(e.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Body(e.note, muted = true, size = 13)
-                    }
-                    Text("›", color = p.muted, fontSize = 22.sp)
-                }
-            }
         }
     }
 }
@@ -217,17 +213,18 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
                     0 -> {
                         Box(Modifier.size(88.dp).clip(RoundedCornerShape(26.dp)).background(p.text), contentAlignment = Alignment.Center) { Text("ن", color = p.bg, fontSize = 52.sp, fontWeight = FontWeight.Bold) }
                         Text("Assalamu alaikum", color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Body("Naseem is a quiet daily companion: accurate prayer times from your location, the Quran with recitation, adhkar, Tasbeeh and Qibla. Setup takes a minute and everything can be skipped.", muted = true)
+                        Text("Welcome. Bismillah.", color = p.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Body("Naseem means a gentle breeze. It is a quiet daily companion: accurate prayer times from your location, the Quran with recitation, adhkar, Tasbeeh and Qibla. Setup takes a minute and everything can be skipped.", muted = true)
                     }
                     1 -> {
-                        Text("Who are we greeting?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text("What should we call you?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         Avatar(s, 120.dp, onClick = pick)
                         PillButton(if (s.photo > 0) "Change picture" else "Choose a picture", filled = false, onClick = pick)
                         NameField(s.name, { v -> vm.edit { it[Keys.NAME] = v } })
-                        Body("Your name and picture stay on this phone.", muted = true, size = 13)
+                        Body("We’ll greet you the way a friend would. Your name and picture never leave this phone.", muted = true, size = 13)
                     }
                     2 -> {
-                        Text("Prayer reminders", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Text(if (s.name.isBlank()) "Prayer reminders" else "${s.name.trim()}, shall we remind you?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         Body("Allow notifications so Naseem can tell you when each prayer begins. No sound is played, and you choose which prayers in Settings.", muted = true)
                         PillButton("Allow notifications") {
                             if (android.os.Build.VERSION.SDK_INT >= 33) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -263,8 +260,8 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
                         Body("The calculation method is chosen automatically for your location; change it in Settings.", muted = true, size = 13)
                     }
                     else -> {
-                        Text("You're all set", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Body("Prayer times are a calculation, not a ruling: check them against your local authority. Everything here can be changed in Settings.", muted = true)
+                        Text(if (s.name.isBlank()) "You're all set" else "You're all set, ${s.name.trim()}", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        Body("May your prayers be accepted. Times are a calculation, not a ruling, so check them against your local authority. Everything here can be changed in Settings from your picture on the home screen.", muted = true)
                     }
                 }
                 note?.let { Body(it, muted = true, size = 13) }

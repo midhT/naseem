@@ -1,5 +1,6 @@
 package app.naseem
 
+import app.naseem.data.Reciters
 import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
@@ -26,13 +27,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     val player = AyahPlayer()
 
     /** Reciters from Quran.com (starts with the default so the UI is never empty). */
-    val reciters = kotlinx.coroutines.flow.MutableStateFlow(listOf(app.naseem.data.Reciters.default))
+    val reciters = kotlinx.coroutines.flow.MutableStateFlow(listOf(Reciters.default))
 
     /** null until the first read from disk. */
     val settings: StateFlow<UserSettings?> = repo.flow.map<UserSettings, UserSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
-        viewModelScope.launch { reciters.value = runCatching { app.naseem.data.Reciters.list(app) }.getOrDefault(reciters.value) }
+        viewModelScope.launch { reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value) }
         // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
         viewModelScope.launch {
             repo.flow

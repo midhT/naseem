@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -84,7 +85,7 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp + app.naseem.ui.LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { BrandHeader(s, openProfile, Modifier.padding(top = 6.dp)) }
+        item { BrandHeader(s, vm, openProfile, Modifier.padding(top = 6.dp)) }
         item {
             Column {
                 val zone = place?.zone ?: java.time.ZoneId.systemDefault()
@@ -102,6 +103,7 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
             item { LiveSkyCard(s, now) }
             item { CompactNext(next, now, s) }
             item { FivePrayers(s, now) }
+            item { FastingMini(s, now) { openSub("fasting") } }
             item { NightAndMethodCard(s) }
         }
         item {
@@ -115,10 +117,12 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Chip("Tasbeeh", false) { openSub("tasbeeh") }
                 Chip("Calendar", false) { openSub("calendar") }
-                Chip("Suhoor & Iftar", false) { openSub("fasting") }
+                Chip("Dua library", false) { openSub("duas") }
+                Chip("Zakat", false) { openSub("zakat") }
+                Chip("Hadith", false) { openSub("hadith") }
             }
         }
     }
@@ -203,6 +207,35 @@ private fun FivePrayers(s: UserSettings, now: State<ZonedDateTime>) {
                 Text(pr.label, color = if (on) p.onAccent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(3.dp))
                 Text(clock(today[pr.ordinal], s.use24).replace(" ", "\n"), color = if (on) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 15.sp)
+            }
+        }
+    }
+}
+
+/** Suhoor ends at Fajr, Iftar is at Maghrib: both for today, with whichever comes next counting down. Tap for the duas. */
+@Composable
+private fun FastingMini(s: UserSettings, now: State<ZonedDateTime>, open: () -> Unit) {
+    val p = LocalPalette.current
+    val place = s.place ?: return
+    val zone = place.zone
+    val date by remember(zone) { derivedStateOf { now.value.withZoneSameInstant(zone).toLocalDate() } }
+    val t = remember(date, place, s.config) { PrayerEngine.schedule(date, place, s.config) }
+    val fajr = t[Prayer.FAJR.ordinal]
+    val maghrib = t[Prayer.MAGHRIB.ordinal]
+    val target = when {
+        fajr != null && now.value.isBefore(fajr) -> "Suhoor ends in" to fajr
+        maghrib != null && now.value.isBefore(maghrib) -> "Iftar in" to maghrib
+        else -> null
+    }
+    GlassCard(Modifier.fillMaxWidth(), onClick = open, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { Eyebrow("Suhoor ends"); Text(clock(fajr, s.use24), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                if (target != null) {
+                    val secs by remember(target.second) { derivedStateOf { Duration.between(now.value, target.second).seconds } }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Eyebrow(target.first); Text(countdown(secs), color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                }
+                Column(horizontalAlignment = Alignment.End) { Eyebrow("Iftar"); Text(clock(maghrib, s.use24), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
