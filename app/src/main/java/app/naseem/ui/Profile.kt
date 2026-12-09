@@ -56,6 +56,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import app.naseem.AppVm
 import app.naseem.data.Keys
 import app.naseem.data.UserSettings
@@ -175,7 +202,162 @@ fun ProfileCard(vm: AppVm, s: UserSettings) {
     }
 }
 
-/** First-run setup: welcome, name and picture, notifications, location, calculation and look, done. Everything can be skipped and changed later in Settings. */
+private val STAR_SPOTS = listOf(
+    .12f to .18f, .27f to .08f, .44f to .16f, .63f to .07f, .78f to .20f, .90f to .09f,
+    .07f to .42f, .93f to .44f, .20f to .30f, .70f to .34f, .52f to .30f, .35f to .40f,
+)
+
+private fun crescent(c: Offset, r: Float): Path {
+    val full = Path().apply { addOval(Rect(Offset(c.x - r, c.y - r), Size(2 * r, 2 * r))) }
+    val cut = Path().apply { addOval(Rect(Offset(c.x - r * .62f, c.y - r * 1.12f), Size(2 * r, 2 * r))) }
+    return Path.combine(PathOperation.Difference, full, cut)
+}
+
+/**
+ * The big picture at the top of each onboarding step, drawn with the app's own palette so it follows the theme and accent.
+ * kind: 0 welcome, 1 name, 2 notifications, 3 location, 4 prayer settings (Asr shadow), 5 done.
+ */
+@Composable
+private fun HeroScene(kind: Int, hanafi: Boolean, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val loop = rememberInfiniteTransition(label = "hero")
+    val tw by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "tw")
+    val shadow by animateFloatAsState(if (hanafi) 2f else 1f, tween(600), label = "shadow")
+    val shape = RoundedCornerShape(28.dp)
+    Box(modifier.fillMaxWidth().height(196.dp).clip(shape).background(p.surface).border(BorderStroke(1.dp, p.line), shape)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val d = density
+            val tau = (2 * PI).toFloat()
+            fun stars(count: Int, base: Float) {
+                STAR_SPOTS.take(count).forEachIndexed { i, (fx, fy) ->
+                    val pulse = .55f + .45f * sin((tw + i * .17f) * tau)
+                    drawCircle(p.text.copy(alpha = (base * pulse).coerceIn(0f, 1f)), radius = (if (i % 3 == 0) 1.8f else 1.2f) * d, center = Offset(fx * w, fy * h))
+                }
+            }
+            when (kind) {
+                0 -> {
+                    stars(12, .8f)
+                    drawCircle(p.accent.copy(alpha = .10f), radius = h * .42f, center = Offset(w * .5f, h * .46f))
+                    drawCircle(p.accent.copy(alpha = .08f), radius = h * .56f, center = Offset(w * .5f, h * .46f))
+                    drawPath(crescent(Offset(w * .5f, h * .46f), h * .26f), p.accent)
+                    drawOval(p.surface2, topLeft = Offset(-.2f * w, h * .80f), size = Size(1.4f * w, h * .5f))
+                    drawOval(p.line, topLeft = Offset(-.2f * w, h * .80f), size = Size(1.4f * w, h * .5f), style = Stroke(1f * d))
+                }
+                1 -> {
+                    val c = Offset(w * .5f, h * .5f)
+                    repeat(3) { i ->
+                        val ph = (tw + i / 3f) % 1f
+                        drawCircle(p.accent.copy(alpha = (1f - ph) * .35f), radius = h * (.28f + ph * .30f), center = c, style = Stroke(2f * d))
+                    }
+                    stars(6, .5f)
+                }
+                2 -> {
+                    val c = Offset(w * .5f, h * .52f)
+                    val ph = tw
+                    drawCircle(p.accent.copy(alpha = .10f), radius = h * .40f, center = c)
+                    drawCircle(p.accent.copy(alpha = (1f - ph) * .30f), radius = h * (.30f + ph * .18f), center = c, style = Stroke(2f * d))
+                    val swing = sin(tw * tau * 2f) * 12f
+                    val bw = h * .17f
+                    val bh = h * .20f
+                    rotate(swing, pivot = Offset(c.x, c.y - bh)) {
+                        val bell = Path().apply {
+                            moveTo(c.x - bw, c.y + bh * .55f)
+                            cubicTo(c.x - bw, c.y - bh * 1.15f, c.x + bw, c.y - bh * 1.15f, c.x + bw, c.y + bh * .55f)
+                            lineTo(c.x + bw * 1.3f, c.y + bh * .80f)
+                            lineTo(c.x - bw * 1.3f, c.y + bh * .80f)
+                            close()
+                        }
+                        drawPath(bell, p.accent)
+                        drawCircle(p.accent, radius = bw * .22f, center = Offset(c.x, c.y - bh * .92f))
+                        drawCircle(p.accent, radius = bw * .26f, center = Offset(c.x, c.y + bh * 1.08f))
+                    }
+                    drawCircle(p.text, radius = 7f * d, center = Offset(c.x + bw * 1.05f, c.y - bh * .75f))
+                    drawCircle(p.surface, radius = 3f * d, center = Offset(c.x + bw * 1.05f, c.y - bh * .75f))
+                }
+                3 -> {
+                    stars(7, .6f)
+                    drawPath(crescent(Offset(w * .84f, h * .22f), h * .11f), p.accent)
+                    val ground = h * .84f
+                    val sil = lerp(p.surface2, p.text, .30f)
+                    // the main dome and its hall
+                    val cx = w * .5f
+                    val dr = h * .27f
+                    drawArc(sil, startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(cx - dr, ground - h * .22f - dr), size = Size(2 * dr, 2 * dr))
+                    drawRect(sil, topLeft = Offset(cx - dr, ground - h * .22f), size = Size(2 * dr, h * .22f))
+                    drawLine(sil, Offset(cx, ground - h * .22f - dr), Offset(cx, ground - h * .22f - dr - h * .09f), strokeWidth = 3f * d, cap = StrokeCap.Round)
+                    drawCircle(p.accent, radius = 3.5f * d, center = Offset(cx, ground - h * .22f - dr - h * .10f))
+                    // two minarets with pointed tops
+                    listOf(cx - dr - h * .12f, cx + dr + h * .12f).forEach { mx ->
+                        val mw = h * .05f
+                        val top = ground - h * .55f
+                        drawRect(sil, topLeft = Offset(mx - mw, top), size = Size(2 * mw, ground - top))
+                        val cap = Path().apply { moveTo(mx - mw * 1.3f, top); lineTo(mx, top - h * .13f); lineTo(mx + mw * 1.3f, top); close() }
+                        drawPath(cap, sil)
+                        drawCircle(p.accent.copy(alpha = .35f + .55f * (.5f + .5f * sin(tw * tau))), radius = 2.5f * d, center = Offset(mx, top + h * .08f))
+                    }
+                    // lit doorway and windows
+                    drawArc(p.accent.copy(alpha = .85f), startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(cx - h * .05f, ground - h * .12f - h * .05f), size = Size(h * .10f, h * .10f))
+                    drawRect(p.accent.copy(alpha = .85f), topLeft = Offset(cx - h * .05f, ground - h * .12f), size = Size(h * .10f, h * .12f))
+                    drawRect(sil, topLeft = Offset(0f, ground), size = Size(w, h - ground))
+                }
+                4 -> {
+                    val ground = h * .82f
+                    drawRect(p.surface2, topLeft = Offset(0f, ground), size = Size(w, h - ground))
+                    drawLine(p.line, Offset(0f, ground), Offset(w, ground), strokeWidth = 1f * d)
+                    val bx = w * .46f
+                    val stick = h * .30f
+                    val top = Offset(bx, ground - stick)
+                    val tip = Offset(bx + stick * shadow, ground)
+                    val sun = Offset(top.x + (top.x - tip.x) * .7f, top.y + (top.y - tip.y) * .7f)
+                    drawLine(p.accent.copy(alpha = .45f), sun, tip, strokeWidth = 1.5f * d)
+                    drawCircle(p.accent.copy(alpha = .16f), radius = h * .17f, center = sun)
+                    drawCircle(p.accent, radius = h * .075f, center = sun)
+                    repeat(8) { i ->
+                        val a = i * tau / 8f + tw * tau * .1f
+                        drawLine(p.accent.copy(alpha = .7f), Offset(sun.x + cos(a) * h * .105f, sun.y + sin(a) * h * .105f), Offset(sun.x + cos(a) * h * .14f, sun.y + sin(a) * h * .14f), strokeWidth = 2f * d, cap = StrokeCap.Round)
+                    }
+                    drawLine(p.text.copy(alpha = .28f), Offset(bx, ground), tip, strokeWidth = 7f * d, cap = StrokeCap.Round)
+                    drawLine(p.text, Offset(bx, ground), top, strokeWidth = 4f * d, cap = StrokeCap.Round)
+                }
+                else -> {
+                    val c = Offset(w * .5f, h * .5f)
+                    repeat(3) { i ->
+                        val ph = (tw + i / 3f) % 1f
+                        drawCircle(p.accent.copy(alpha = (1f - ph) * .30f), radius = h * (.22f + ph * .30f), center = c, style = Stroke(2f * d))
+                    }
+                    drawCircle(p.accent, radius = h * .21f, center = c)
+                    val tick = Path().apply {
+                        moveTo(c.x - h * .09f, c.y + h * .005f)
+                        lineTo(c.x - h * .025f, c.y + h * .07f)
+                        lineTo(c.x + h * .10f, c.y - h * .07f)
+                    }
+                    drawPath(tick, p.onAccent, style = Stroke(width = 7f * d, cap = StrokeCap.Round))
+                    for (i in 0 until 6) {
+                        val a = i * tau / 6f + tw * tau * .15f
+                        val r = h * (.38f + .04f * sin((tw + i * .2f) * tau))
+                        val sp = Offset(c.x + cos(a) * r * 1.6f, c.y + sin(a) * r)
+                        val arm = (3.5f + (i % 2) * 2f) * d
+                        drawLine(p.accent, Offset(sp.x - arm, sp.y), Offset(sp.x + arm, sp.y), strokeWidth = 1.6f * d, cap = StrokeCap.Round)
+                        drawLine(p.accent, Offset(sp.x, sp.y - arm), Offset(sp.x, sp.y + arm), strokeWidth = 1.6f * d, cap = StrokeCap.Round)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepTitle(text: String) {
+    val p = LocalPalette.current
+    Text(text, color = p.text, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+}
+
+/**
+ * First-run setup: six short scenes (welcome, name and picture, reminders, location, prayer settings, done). Every step except the
+ * first and last can be skipped, and everything can be changed later in Settings.
+ */
 @Composable
 fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
     val p = LocalPalette.current
@@ -185,6 +367,7 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
     val pick = rememberPhotoPicker(vm)
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val name = s.name.trim()
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) {
@@ -199,78 +382,100 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
             vm.useDeviceLocation(ctx) { err -> busy = false; note = err }
         } else note = "Location permission was not granted. You can search for your city in Settings."
     }
+    fun go(to: Int) { Haptics.tick(ctx, s.haptics); note = null; step = to.coerceIn(0, last) }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(last + 1) { i -> Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(if (i <= step) p.accent else p.line)) }
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                when (step) {
-                    0 -> {
-                        Box(Modifier.size(88.dp).clip(RoundedCornerShape(26.dp)).background(p.text), contentAlignment = Alignment.Center) { Text("ن", color = p.bg, fontSize = 52.sp, fontWeight = FontWeight.Bold) }
-                        Text("Assalamu alaikum", color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text("Welcome. Bismillah.", color = p.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Body("Naseem means a gentle breeze. It is a quiet daily companion: accurate prayer times from your location, the Quran with recitation, adhkar, Tasbeeh and Qibla. Setup takes a minute and everything can be skipped.", muted = true)
-                    }
-                    1 -> {
-                        Text("What should we call you?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Avatar(s, 120.dp, onClick = pick)
-                        PillButton(if (s.photo > 0) "Change picture" else "Choose a picture", filled = false, onClick = pick)
-                        NameField(s.name, { v -> vm.edit { it[Keys.NAME] = v } })
-                        Body("We’ll greet you the way a friend would. Your name and picture never leave this phone.", muted = true, size = 13)
-                    }
-                    2 -> {
-                        Text(if (s.name.isBlank()) "Prayer reminders" else "${s.name.trim()}, shall we remind you?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Body("Allow notifications so Naseem can tell you when each prayer begins. No sound is played, and you choose which prayers in Settings.", muted = true)
-                        PillButton("Allow notifications") {
-                            if (android.os.Build.VERSION.SDK_INT >= 33) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            else { vm.edit { it[Keys.NOTIFY] = (1 shl 0) or (1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) }; note = "Reminders are on for the five prayers." }
-                        }
-                    }
-                    3 -> {
-                        Text("Where are you?", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Body("Prayer times and the Qibla direction are calculated on your phone from your location, so they work anywhere and offline.", muted = true)
-                        if (s.place != null) Body("Location set: ${s.place.name}", size = 15)
-                        PillButton(if (busy) "Finding you…" else "Use my location") {
-                            val has = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                            if (has) { busy = true; vm.useDeviceLocation(ctx) { err -> busy = false; note = err } }
-                            else locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
-                        }
-                        Body("To type a city instead, skip this and use Settings afterwards.", muted = true, size = 13)
-                    }
-                    4 -> {
-                        Text("Calculation and look", color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Eyebrow("Asr time")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip("Earlier (Standard)", !s.hanafi) { vm.edit { it[Keys.HANAFI] = false } }
-                            Chip("Later (Hanafi)", s.hanafi) { vm.edit { it[Keys.HANAFI] = true } }
-                        }
-                        Eyebrow("Theme")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("System", "Dark", "Light").forEachIndexed { i, n -> Chip(n, s.theme == i) { vm.edit { it[Keys.THEME] = i } } }
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("AMOLED black", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Switch(checked = s.amoled, onCheckedChange = { v -> vm.edit { it[Keys.AMOLED] = v } })
-                        }
-                        Body("The calculation method is chosen automatically for your location; change it in Settings.", muted = true, size = 13)
-                    }
-                    else -> {
-                        Text(if (s.name.isBlank()) "You're all set" else "You're all set, ${s.name.trim()}", color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Body("May your prayers be accepted. Times are a calculation, not a ruling, so check them against your local authority. Everything here can be changed in Settings from your picture on the home screen.", muted = true)
-                    }
+                repeat(last + 1) { i ->
+                    val c by animateColorAsState(if (i <= step) p.accent else p.line, tween(300), label = "seg")
+                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c))
                 }
-                note?.let { Body(it, muted = true, size = 13) }
+            }
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    if (targetState > initialState) (slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { -it / 5 } + fadeOut(tween(160)))
+                    else (slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(160)))
+                },
+                label = "onboarding",
+            ) { shown ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    when (shown) {
+                        0 -> {
+                            HeroScene(0, s.hanafi)
+                            Text("Assalamu alaikum", color = p.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            StepTitle("Welcome to Naseem")
+                            Body("Naseem means a gentle breeze. Your quiet companion for prayer times, the Quran, adhkar, Tasbeeh and the Qibla, all calculated right on your phone. Bismillah.", muted = true)
+                        }
+                        1 -> {
+                            HeroScene(1, s.hanafi, Modifier.height(150.dp))
+                            StepTitle("What should we call you?")
+                            Avatar(s, 104.dp, onClick = pick)
+                            PillButton(if (s.photo > 0) "Change picture" else "Add a picture", filled = false, onClick = pick)
+                            NameField(s.name, { v -> vm.edit { it[Keys.NAME] = v } })
+                            Body("We’ll greet you like a friend would. Your name and picture stay on this phone.", muted = true, size = 13)
+                        }
+                        2 -> {
+                            HeroScene(2, s.hanafi)
+                            StepTitle(if (name.isEmpty()) "Shall we remind you?" else "$name, shall we remind you?")
+                            Body("A gentle notification when each prayer begins, so the day never runs away from you. No sound, and you choose which prayers in Settings.", muted = true)
+                            PillButton("Yes, remind me") {
+                                if (android.os.Build.VERSION.SDK_INT >= 33) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                else { vm.edit { it[Keys.NOTIFY] = (1 shl 0) or (1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) }; note = "Reminders are on for the five prayers." }
+                            }
+                        }
+                        3 -> {
+                            HeroScene(3, s.hanafi)
+                            StepTitle("Where are you praying from?")
+                            Body("Prayer times and the Qibla depend on where you stand. They are worked out on your phone, so they keep working anywhere, even offline.", muted = true)
+                            val placeName = s.place?.name
+                            if (placeName != null) Text("✓  $placeName", color = p.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            PillButton(if (busy) "Finding you…" else if (placeName != null) "Update my location" else "Use my location") {
+                                val has = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (has) { busy = true; vm.useDeviceLocation(ctx) { err -> busy = false; note = err } }
+                                else locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
+                            }
+                            Body("Prefer to type a city? Skip, and search for it in Settings.", muted = true, size = 13)
+                        }
+                        4 -> {
+                            HeroScene(4, s.hanafi)
+                            StepTitle("Make it yours")
+                            Body(if (s.hanafi) "Hanafi: Asr begins when a shadow is twice the object’s height, so it comes later." else "Standard: Asr begins when a shadow equals the object’s height, so it comes earlier.", muted = true, size = 14)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Chip("Standard", !s.hanafi) { vm.edit { it[Keys.HANAFI] = false } }
+                                Chip("Hanafi", s.hanafi) { vm.edit { it[Keys.HANAFI] = true } }
+                            }
+                            Eyebrow("Theme")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("System", "Dark", "Light").forEachIndexed { i, n -> Chip(n, s.theme == i) { vm.edit { it[Keys.THEME] = i } } }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("AMOLED black", color = p.text, fontWeight = FontWeight.Bold)
+                                    Body("Pure black in dark mode.", muted = true, size = 12)
+                                }
+                                Switch(checked = s.amoled, onCheckedChange = { v -> vm.edit { it[Keys.AMOLED] = v } })
+                            }
+                        }
+                        else -> {
+                            HeroScene(5, s.hanafi)
+                            StepTitle(if (name.isEmpty()) "Ma sha Allah, you’re all set" else "Ma sha Allah, you’re all set, $name")
+                            Body("May your prayers be accepted. Times are a calculation, not a ruling, so check them with your local authority. Everything here can be changed from your picture on the home screen.", muted = true)
+                        }
+                    }
+                    note?.let { Body(it, muted = true, size = 13) }
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (step > 0) PillButton("Back", filled = false) { note = null; step-- } else Box(Modifier.width(1.dp))
+                if (step > 0) PillButton("Back", filled = false) { go(step - 1) } else Box(Modifier.width(1.dp))
                 Box(Modifier.weight(1f))
-                if (step in 1..4) Text("Skip", color = p.muted, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { note = null; step++ }.padding(14.dp))
-                PillButton(if (step == last) "Start" else "Next") { if (step == last) finish() else { note = null; step++ } }
+                if (step in 1..4) Text("Skip", color = p.muted, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { go(step + 1) }.padding(14.dp))
+                PillButton(if (step == last) "Start" else "Next") { if (step == last) { Haptics.done(ctx, s.haptics); finish() } else go(step + 1) }
             }
         }
     }

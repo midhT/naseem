@@ -26,7 +26,6 @@ private data class Entry(val id: String, val title: String, val note: String)
 
 private val groups = listOf(
     "Worship" to listOf(
-        Entry("tasbeeh", "Tasbeeh", "Counter with common dhikr presets"),
         Entry("fasting", "Suhoor & Iftar", "Today's fasting times and duas"),
         Entry("zakat", "Zakat calculator", "A 2.5% estimate from your assets and debts"),
     ),

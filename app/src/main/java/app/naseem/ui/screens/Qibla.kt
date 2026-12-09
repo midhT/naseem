@@ -71,11 +71,22 @@ import kotlin.math.sin
 private val CARDINALS = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 private fun cardinal(deg: Double): String = CARDINALS[(((deg % 360 + 360) % 360) / 45.0).roundToInt() % 8]
 
+/** Shortest signed angle in (-180, 180]. */
+private fun wrap180(a: Float): Float {
+    var x = a % 360f
+    if (x > 180f) x -= 360f
+    if (x <= -180f) x += 360f
+    return x
+}
+
 /**
- * Qibla finder, laid out like the original app: a dial whose rose turns with the phone's heading, a fixed notch at the top,
- * the Kaaba marker and needle on the rose at the Qibla bearing, the bearing in the centre, and an "aligned" state (accent glow,
- * banner and one haptic) when the phone faces the Qibla. The bearing and distance come from the Rust core; the heading from
- * the rotation-vector sensor, corrected for magnetic declination and low-pass filtered.
+ * Qibla finder. The behaviour follows the web app: heading from the rotation-vector sensor (corrected for magnetic declination and
+ * low-pass filtered), "aligned" within 4 degrees and released beyond 8 (hysteresis), one haptic on alignment, bearing and distance
+ * from the Rust core. The centre shows the live heading in degrees and turns with the phone; without a sensor it falls back to the
+ * Qibla bearing, as the web app does.
+ *
+ * Layout: a degree ring that turns with the phone (fine ticks, North in the accent colour, the Kaaba marker at the Qibla bearing),
+ * a fixed marker at the top of the phone, a thin arc that shows how far is left to turn, and a small arrow that points the way.
  */
 @Composable
 fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
@@ -98,12 +109,13 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
         } else {
             val bearing = remember(place) { Native.qiblaBearing(place.lat, place.lng) }
             val distance = remember(place) { Native.qiblaDistanceKm(place.lat, place.lng) }
-            var heading by remember { mutableFloatStateOf(0f) }
             var hasCompass by remember { mutableStateOf(true) }
+            var gotReading by remember { mutableStateOf(false) }
             var accuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
-            // unwrapped heading, so the dial turns the short way across 0/360 instead of spinning back
+            // heading in degrees, 0..360, true north; updated from the sensor callback (at most ~30 times a second)
+            var heading by remember { mutableFloatStateOf(0f) }
+            // the same heading without the 360 to 0 jump, so the ring turns the short way
             var unwrapped by remember { mutableFloatStateOf(0f) }
-            var lastHeading by remember { mutableFloatStateOf(0f) }
 
             DisposableEffect(place) {
                 val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
@@ -116,6 +128,8 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                     val declination = GeomagneticField(place.lat.toFloat(), place.lng.toFloat(), place.elevation.toFloat(), System.currentTimeMillis()).declination
                     var fs = 0f
                     var fc = 1f
+                    var primed = false
+                    var lastEmit = 0L
                     val rot = FloatArray(9)
                     val ori = FloatArray(3)
                     val l = object : SensorEventListener {
@@ -123,124 +137,155 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                             SensorManager.getRotationMatrixFromVector(rot, e.values)
                             SensorManager.getOrientation(rot, ori)
                             val a = Math.toRadians(Math.toDegrees(ori[0].toDouble()) + declination)
-                            // low-pass filter on the unit vector so the needle does not jump at 0/360
-                            fs += 0.18f * (sin(a).toFloat() - fs)
-                            fc += 0.18f * (cos(a).toFloat() - fc)
+                            val sx = sin(a).toFloat()
+                            val cx = cos(a).toFloat()
+                            if (!primed) { fs = sx; fc = cx; primed = true }
+                            // low-pass filter on the unit vector so the reading does not jump at 0/360
+                            fs += 0.2f * (sx - fs)
+                            fc += 0.2f * (cx - fc)
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmit < 33) return
+                            lastEmit = now
                             val deg = ((Math.toDegrees(Math.atan2(fs.toDouble(), fc.toDouble())) + 360.0) % 360.0).toFloat()
-                            if (abs(deg - heading) > 0.6f) {
-                                val delta = ((deg - lastHeading + 540f) % 360f) - 180f
+                            if (!gotReading) { unwrapped = deg; heading = deg; gotReading = true; return }
+                            val delta = wrap180(deg - heading)
+                            if (abs(delta) >= 0.4f) {
                                 unwrapped += delta
-                                lastHeading = deg
                                 heading = deg
                             }
                         }
                         override fun onAccuracyChanged(sensor: Sensor?, a: Int) { accuracy = a }
                     }
-                    sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+                    sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
                     onDispose { sm.unregisterListener(l) }
                 }
             }
 
-            val diff = (((bearing - heading + 540.0) % 360.0) - 180.0).toFloat()
-            // hysteresis so the aligned state does not flicker at the edge
+            val live = hasCompass && gotReading
+            val bearingF = bearing.toFloat()
+            val diff = if (live) wrap180(bearingF - heading) else 0f
+            // hysteresis as on the web: aligned within 4 degrees, released beyond 8
             var aligned by remember { mutableStateOf(false) }
-            LaunchedEffect(diff, hasCompass) {
-                if (!hasCompass) aligned = false
-                else if (!aligned && abs(diff) < 3f) aligned = true
-                else if (aligned && abs(diff) > 6f) aligned = false
+            LaunchedEffect(diff, live) {
+                if (!live) aligned = false
+                else if (!aligned && abs(diff) <= 4f) aligned = true
+                else if (aligned && abs(diff) > 8f) aligned = false
             }
             LaunchedEffect(aligned) { if (aligned) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
             val glow by animateFloatAsState(if (aligned) 1f else 0f, tween(250), label = "glow")
-            val roseAngle by animateFloatAsState(if (hasCompass) -unwrapped else 0f, tween(110), label = "rose")
-            val lowAccuracy = hasCompass && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
+            val ringAngle by animateFloatAsState(if (live) -unwrapped else 0f, tween(90), label = "ring")
+            val turnArc by animateFloatAsState(if (live) diff else 0f, tween(90), label = "arc")
+            val lowAccuracy = live && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
 
             FlatCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Eyebrow("LIVE COMPASS", Modifier.weight(1f))
                         Text(
-                            if (!hasCompass) "No compass sensor" else if (lowAccuracy) "Needs calibration" else if (aligned) "Aligned" else "Compass on",
+                            if (!hasCompass) "No compass sensor" else if (!gotReading) "Waiting for sensor" else if (lowAccuracy) "Needs calibration" else if (aligned) "Aligned" else "Compass on",
                             color = if (aligned) p.accent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         )
                     }
-                    Box(Modifier.widthIn(max = 320.dp).fillMaxWidth(0.86f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                        // the rose: turns with the phone; carries ticks, N/E/S/W, the Kaaba marker and the needle
-                        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = roseAngle }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.widthIn(max = 330.dp).fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        // 1. the ring: turns with the phone
+                        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = ringAngle }, contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val c = Offset(size.width / 2, size.height / 2)
-                                val r = size.minDimension / 2 - 12.dp.toPx()
+                                val r = size.minDimension / 2 - 6.dp.toPx()
                                 drawCircle(p.surface2, r, c)
-                                drawCircle(p.accent.copy(alpha = 0.32f + 0.5f * glow), r, c, style = Stroke((1.5f + 2f * glow).dp.toPx()))
-                                if (glow > 0f) drawCircle(p.accent.copy(alpha = 0.22f * glow), r + 5.dp.toPx(), c, style = Stroke(6.dp.toPx()))
-                                drawCircle(p.line, r * 0.9f, c, style = Stroke(1.dp.toPx()))
-                                drawCircle(p.line.copy(alpha = p.line.alpha * 0.8f), r * 0.6f, c, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))))
-                                for (i in 0 until 72) {
-                                    val major = i % 18 == 0
-                                    val mid = i % 9 == 0
-                                    val len = if (major) 14.dp.toPx() else if (mid) 10.dp.toPx() else 5.dp.toPx()
-                                    val a = Math.toRadians(i * 5.0)
-                                    val r1 = r * 0.9f
+                                drawCircle(p.line, r, c, style = Stroke(1.dp.toPx()))
+                                for (i in 0 until 180) {
+                                    val deg = i * 2
+                                    val north = deg == 0
+                                    val ten = deg % 10 == 0
+                                    val thirty = deg % 30 == 0
+                                    val len = if (north) 20.dp.toPx() else if (thirty) 14.dp.toPx() else if (ten) 9.dp.toPx() else 5.dp.toPx()
+                                    val a = Math.toRadians(deg.toDouble())
+                                    val r1 = r - 3.dp.toPx()
                                     drawLine(
-                                        if (major) p.text else p.muted,
+                                        if (north) p.accent else if (thirty) p.text else p.muted,
                                         Offset(c.x + (r1 * sin(a)).toFloat(), c.y - (r1 * cos(a)).toFloat()),
                                         Offset(c.x + ((r1 - len) * sin(a)).toFloat(), c.y - ((r1 - len) * cos(a)).toFloat()),
-                                        strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx(),
+                                        strokeWidth = if (north) 3.dp.toPx() else if (thirty) 1.6.dp.toPx() else 1.dp.toPx(),
                                     )
                                 }
-                                rotate(bearing.toFloat(), c) {
-                                    // needle toward the Kaaba
-                                    drawLine(p.accent, Offset(c.x, c.y - 38.dp.toPx()), Offset(c.x, c.y - r * 0.72f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                                // the Kaaba marker, sitting on the ring at the Qibla bearing
+                                rotate(bearingF, c) {
+                                    val w = 26.dp.toPx()
+                                    val top = c.y - r + 24.dp.toPx()
+                                    drawRoundRect(if (aligned) p.accent else p.bg, Offset(c.x - w / 2, top), Size(w, w), CornerRadius(7.dp.toPx()))
+                                    drawRoundRect(p.accent, Offset(c.x - w / 2, top), Size(w, w), CornerRadius(7.dp.toPx()), style = Stroke(2.dp.toPx()))
+                                    drawRoundRect(if (aligned) p.onAccent else p.accent, Offset(c.x - w / 2 + 3.dp.toPx(), top + w * 0.3f), Size(w - 6.dp.toPx(), w * 0.14f))
+                                }
+                            }
+                            Text("N", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 30.dp))
+                            Text("S", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp))
+                            Text("E", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 30.dp))
+                            Text("W", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 30.dp))
+                        }
+                        // 2. fixed on the phone: the top marker, the turn arc and the pointing arrow
+                        Canvas(Modifier.fillMaxSize()) {
+                            val c = Offset(size.width / 2, size.height / 2)
+                            val r = size.minDimension / 2 - 6.dp.toPx()
+                            val tint = if (aligned) p.accent else p.text
+                            val marker = Path().apply {
+                                moveTo(c.x, c.y - r + 12.dp.toPx())
+                                lineTo(c.x - 9.dp.toPx(), c.y - r - 6.dp.toPx())
+                                lineTo(c.x + 9.dp.toPx(), c.y - r - 6.dp.toPx())
+                                close()
+                            }
+                            drawPath(marker, tint)
+                            val ar = r * 0.66f
+                            drawCircle(p.line, ar, c, style = Stroke(1.dp.toPx()))
+                            if (live) {
+                                drawArc(
+                                    p.accent.copy(alpha = if (aligned) 1f else 0.85f), -90f, turnArc, false,
+                                    Offset(c.x - ar, c.y - ar), Size(ar * 2, ar * 2), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
+                                )
+                                rotate(turnArc, c) {
                                     val head = Path().apply {
-                                        moveTo(c.x, c.y - r * 0.72f - 12.dp.toPx())
-                                        lineTo(c.x - 8.dp.toPx(), c.y - r * 0.72f + 4.dp.toPx())
-                                        lineTo(c.x + 8.dp.toPx(), c.y - r * 0.72f + 4.dp.toPx())
+                                        moveTo(c.x, c.y - ar - 11.dp.toPx())
+                                        lineTo(c.x - 8.dp.toPx(), c.y - ar + 5.dp.toPx())
+                                        lineTo(c.x + 8.dp.toPx(), c.y - ar + 5.dp.toPx())
                                         close()
                                     }
                                     drawPath(head, p.accent)
-                                    // Kaaba marker on the rim
-                                    val w = 22.dp.toPx()
-                                    val top = c.y - r - 3.dp.toPx()
-                                    drawRoundRect(p.bg, Offset(c.x - w / 2, top), Size(w, w), CornerRadius(6.dp.toPx()))
-                                    drawRoundRect(p.accent, Offset(c.x - w / 2, top + w * 0.3f), Size(w, w * 0.16f))
-                                    drawRoundRect(p.accent, Offset(c.x - w / 2, top), Size(w, w), CornerRadius(6.dp.toPx()), style = Stroke(1.5.dp.toPx()))
                                 }
                             }
-                            Text("N", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp))
-                            Text("S", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp))
-                            Text("E", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 44.dp))
-                            Text("W", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 44.dp))
+                            if (glow > 0f) drawCircle(p.accent.copy(alpha = 0.25f * glow), r + 2.dp.toPx(), c, style = Stroke(6.dp.toPx()))
                         }
-                        // fixed notch at the top of the phone
-                        Canvas(Modifier.fillMaxSize()) {
-                            val path = Path().apply {
-                                moveTo(size.width / 2, 12.dp.toPx())
-                                lineTo(size.width / 2 - 7.dp.toPx(), 0f)
-                                lineTo(size.width / 2 + 7.dp.toPx(), 0f)
-                                close()
-                            }
-                            drawPath(path, if (aligned) p.accent else p.muted)
-                        }
-                        // bearing badge in the centre
-                        Box(
-                            Modifier.size(66.dp).clip(CircleShape).background(p.bg).border(BorderStroke(1.dp, if (aligned) p.accent else p.line), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${bearing.roundToInt()}°", color = if (aligned) p.accent else p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("QIBLA", color = p.muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            }
+                        // 3. the centre: live heading
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                if (live) "${heading.roundToInt() % 360}°" else "${bearing.roundToInt()}°",
+                                color = if (aligned) p.accent else p.text, fontSize = 44.sp, fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                if (live) cardinal(heading.toDouble()) else "QIBLA",
+                                color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                            )
                         }
                     }
-                    Text("${cardinal(bearing)} · ${bearing.roundToInt()}° from true north", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("FACING", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text(if (live) "${heading.roundToInt() % 360}° ${cardinal(heading.toDouble())}" else "—", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("QIBLA", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("${bearing.roundToInt()}° ${cardinal(bearing)}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (aligned) p.accent else p.surface2).padding(horizontal = 14.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (aligned) p.accent else p.surface2).padding(horizontal = 14.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             if (!hasCompass) "No compass sensor. Face ${bearing.roundToInt()}° using a map or a physical compass."
+                            else if (!gotReading) "Reading the compass…"
                             else if (aligned) "You are facing the Qibla"
                             else "Turn ${if (diff > 0) "right" else "left"} ${abs(diff).roundToInt()}°",
-                            color = if (aligned) p.onAccent else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                            color = if (aligned) p.onAccent else p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                         )
                     }
                 }

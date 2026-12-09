@@ -50,6 +50,7 @@ object Keys {
     val PHOTO = longPreferencesKey("photo_version")
     val ONBOARDED = booleanPreferencesKey("onboarded")
     val HAPTICS = booleanPreferencesKey("haptics")
+    val GLASS_UI = booleanPreferencesKey("glass_ui")
     /** Semicolon list: "a:2:255" is an ayah bookmark (surah:ayah), "p:77" a Mushaf page. */
     val BOOKMARKS = stringPreferencesKey("bookmarks")
     val QURAN_FONT = intPreferencesKey("quran_font")
@@ -92,6 +93,7 @@ data class UserSettings(
     val photo: Long = 0,
     val onboarded: Boolean = false,
     val haptics: Boolean = true,
+    val glassUi: Boolean = true,
     val bookmarks: String = "",
     val quranFont: Int = 28,
     /** 0 = translation (verse by verse), 1 = reading (Mushaf pages). */
@@ -153,6 +155,7 @@ class SettingsRepo(private val ctx: Context) {
             photo = p[Keys.PHOTO] ?: 0L,
             onboarded = p[Keys.ONBOARDED] ?: false,
             haptics = p[Keys.HAPTICS] ?: true,
+            glassUi = p[Keys.GLASS_UI] ?: true,
             bookmarks = p[Keys.BOOKMARKS] ?: "",
             quranFont = p[Keys.QURAN_FONT] ?: 28,
             quranMode = p[Keys.QURAN_MODE] ?: 0,

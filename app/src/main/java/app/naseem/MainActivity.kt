@@ -82,7 +82,6 @@ import app.naseem.ui.screens.QiblaScreen
 import app.naseem.ui.screens.QuotesScreen
 import app.naseem.ui.screens.QuranScreen
 import app.naseem.ui.screens.SettingsScreen
-import app.naseem.ui.screens.TasbeehScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -148,7 +147,6 @@ fun Root(vm: AppVm = viewModel()) {
                                                 if (open != null) {
                             when (open) {
                                 "settings" -> SettingsScreen(vm, st) { sub = null }
-                                "tasbeeh" -> TasbeehScreen(vm, st) { sub = null }
                                 "calendar" -> CalendarScreen(st) { sub = null }
                                 "fasting" -> FastingScreen(vm, st) { sub = null }
                                 "quotes" -> QuotesScreen { sub = null }
@@ -177,15 +175,8 @@ fun Root(vm: AppVm = viewModel()) {
                 val select: (Int) -> Unit = { i -> tab = i; sub = null }
                 LiquidNavigationBar(
                     liquidState, navItems, tab, onSelect = select, onScrubSelect = select,
-                    modifier = Modifier.align(Alignment.BottomCenter).then(
-                        if (player.active) Modifier.collapsingNavBar(collapse.progress)
-                        else Modifier.graphicsLayer {
-                            val k = 1f - .24f * collapse.progress()
-                            scaleX = k; scaleY = k
-                            transformOrigin = TransformOrigin(.5f, 1f)
-                            translationY = 6.dp.toPx() * collapse.progress()
-                        },
-                    ),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(if (player.active) Modifier.collapsingNavBar(collapse.progress) else Modifier),
+                    shrink = { if (player.active) 0f else collapse.progress() },
                 )
                 if (player.active) {
                     LiquidNavigationPill(

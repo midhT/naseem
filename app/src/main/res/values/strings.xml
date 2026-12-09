@@ -6,4 +6,12 @@
     <string name="widget_next_desc">The next prayer and today\'s times.</string>
     <string name="widget_meal_desc">Suhoor and Iftar times for today.</string>
     <string name="widget_quote_desc">A sourced saying of the Prophet ﷺ or a Companion, new every day.</string>
+    <string name="widget_countdown_label">Naseem · Salah countdown</string>
+    <string name="widget_countdown_desc">Time left until the next prayer, with a progress bar.</string>
+    <string name="widget_tasbeeh_label">Naseem · Tasbeeh</string>
+    <string name="widget_tasbeeh_desc">Tap to count your dhikr straight from the home screen.</string>
+    <string name="widget_hijri_label">Naseem · Hijri date</string>
+    <string name="widget_hijri_desc">Today\'s Islamic date alongside the Gregorian date.</string>
+    <string name="widget_custom_label">Naseem · Custom widget</string>
+    <string name="widget_custom_desc">Compose your own widget; each one keeps its own settings.</string>
 </resources>

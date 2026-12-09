@@ -120,6 +120,15 @@ private val STARS = listOf(
     .22f to .08f, .58f to .09f, .91f to .31f, .05f to .40f, .40f to .24f, .79f to .06f,
 )
 
+private fun lightSky(p: SkyPhase): Triple<Color, Color, Color> = when (p) {
+    SkyPhase.NIGHT -> Triple(Color(0xFF2E3A6E), Color(0xFF4C5C99), Color(0xFF7782B8))
+    SkyPhase.DAWN -> Triple(Color(0xFF6C7FB5), Color(0xFFE39FA0), Color(0xFFF3C58E))
+    SkyPhase.MORNING -> Triple(Color(0xFF4F9AD6), Color(0xFF86C3EA), Color(0xFFCDE6F2))
+    SkyPhase.MIDDAY -> Triple(Color(0xFF2F86D6), Color(0xFF5FB0EE), Color(0xFFA8D8F5))
+    SkyPhase.AFTERNOON -> Triple(Color(0xFF4A8FCB), Color(0xFF8DBBDD), Color(0xFFF0D9A6))
+    SkyPhase.SUNSET -> Triple(Color(0xFF51508F), Color(0xFFD9778A), Color(0xFFF6B26B))
+}
+
 /** The painted sky. [skyState] decides what it shows; every change eases over about a second. */
 @Composable
 fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
@@ -128,16 +137,16 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
     val accent = pal.accent
     val ground = pal.bg
     // The sky is tinted by the app's own accent and theme: the same phases, but the colours come from the palette the person picked.
-    fun adapt(c: Color, k: Float = .20f): Color {
-        val tinted = lerp(c, accent, k)
-        return if (pal.dark) lerp(tinted, ground, .22f) else lerp(tinted, Color.White, .10f)
-    }
+    fun adapt(c: Color, k: Float = .20f): Color =
+        if (pal.dark) lerp(lerp(c, accent, k), ground, .22f) else lerp(c, accent, k * .4f)
+    // Light mode gets its own sky: real daylight blues, a rose-gold dawn, a warm sunset and a soft indigo night.
+    val tri = if (pal.dark) Triple(phase.top, phase.mid, phase.bottom) else lightSky(phase)
     val spec = tween<Color>(900)
-    val top by animateColorAsState(adapt(phase.top), spec, label = "top")
-    val mid by animateColorAsState(adapt(phase.mid), spec, label = "mid")
-    val bottom by animateColorAsState(adapt(phase.bottom), spec, label = "bottom")
-    val sunC by animateColorAsState(adapt(phase.sun, .12f), spec, label = "sun")
-    val glow by animateColorAsState(phase.sunGlow, spec, label = "glow")
+    val top by animateColorAsState(adapt(tri.first), spec, label = "top")
+    val mid by animateColorAsState(adapt(tri.second), spec, label = "mid")
+    val bottom by animateColorAsState(adapt(tri.third), spec, label = "bottom")
+    val sunC by animateColorAsState(if (pal.dark) adapt(phase.sun, .12f) else (if (phase == SkyPhase.SUNSET || phase == SkyPhase.DAWN) Color(0xFFFFC07A) else Color(0xFFFFE699)), spec, label = "sun")
+    val glow by animateColorAsState(if (pal.dark) phase.sunGlow else Color(0x66FFE08A), spec, label = "glow")
     val fspec = tween<Float>(900)
     val sunA by animateFloatAsState(phase.sunAlpha, fspec, label = "sunA")
     val moonA by animateFloatAsState(phase.moonAlpha, fspec, label = "moonA")
@@ -151,6 +160,8 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
         val h = size.height
         val d = density
         drawRect(Brush.verticalGradient(0f to top, phase.midAt to mid, 1f to bottom))
+        // light skies are pale at the horizon; a soft shade under the caption keeps the white text readable
+        if (!pal.dark) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66101A33)), startY = h * .45f, endY = h))
 
         // stars
         if (starA > 0.01f) {

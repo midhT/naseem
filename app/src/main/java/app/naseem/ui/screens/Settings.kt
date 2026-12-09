@@ -190,7 +190,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     val on = s.notify and (1 shl pr.ordinal) != 0
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(pr.label, color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Switch(checked = on, onCheckedChange = { toggleNotify(pr.ordinal, it) })
+                        app.naseem.ui.NaseemSwitch(s.glassUi, checked = on, onCheckedChange = { toggleNotify(pr.ordinal, it) })
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -209,7 +209,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                         Text("AMOLED black", color = p.text, fontWeight = FontWeight.Bold)
                         Body("True black in dark mode, so OLED screens switch pixels off. Turn off for a softer graphite on LCD screens.", muted = true, size = 12)
                     }
-                    Switch(checked = s.amoled, onCheckedChange = { v -> vm.edit { it[Keys.AMOLED] = v } })
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.amoled, onCheckedChange = { v -> vm.edit { it[Keys.AMOLED] = v } })
                 }
                 Eyebrow("Accent")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -225,21 +225,25 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 Body(AccentNames.getOrElse(s.accent) { "" }, muted = true, size = 12)
                 if (s.accent == 5) {
                     Body("Hue", muted = true, size = 12)
-                    Slider(
-                        value = s.accentHue.toFloat(), onValueChange = { v -> vm.edit { it[Keys.ACCENT_HUE] = v.toInt() } }, valueRange = 0f..359f,
-                        colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
-                    )
+                    app.naseem.ui.NaseemSlider(s.glassUi, s.accentHue.toFloat(), { v -> vm.edit { it[Keys.ACCENT_HUE] = v.toInt() } }, 0f..359f)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Liquid glass controls", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("Glass thumbs on switches and the hue slider. Off uses the standard controls.", muted = true, size = 12)
+                    }
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.glassUi, onCheckedChange = { v -> vm.edit { it[Keys.GLASS_UI] = v } })
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Haptic feedback", color = p.text, fontWeight = FontWeight.Bold)
                         Body("A short tick on each Tasbeeh and Adhkar count.", muted = true, size = 12)
                     }
-                    Switch(checked = s.haptics, onCheckedChange = { v -> vm.edit { it[Keys.HAPTICS] = v } })
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.haptics, onCheckedChange = { v -> vm.edit { it[Keys.HAPTICS] = v } })
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("24-hour clock", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Switch(checked = s.use24, onCheckedChange = { v -> vm.edit { it[Keys.USE24] = v } })
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.use24, onCheckedChange = { v -> vm.edit { it[Keys.USE24] = v } })
                 }
             }
 

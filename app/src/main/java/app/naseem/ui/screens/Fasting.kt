@@ -9,6 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
+import app.naseem.ui.FlatCard
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -85,9 +92,13 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     }
                 }
             }
-            item { DuaSection("Suhoor", suhoor, chosenS.map { it.id }.toSet()) { ids -> vm.edit { it[Keys.SUHOOR_DUAS] = ids.joinToString(",") } } }
-            item { DuaSection("Iftar", iftar, chosenI.map { it.id }.toSet()) { ids -> vm.edit { it[Keys.IFTAR_DUAS] = ids.joinToString(",") } } }
-            item { Body("The chosen duas appear on the Suhoor & Iftar widget. Authentic items only; each shows its source and grade.", muted = true, size = 12) }
+            // The dua for the moment comes first: during the day the next thing is Iftar, otherwise Suhoor.
+            val iftarFirst = fajr != null && maghrib != null && !now.value.isBefore(fajr) && now.value.isBefore(maghrib)
+            val suhoorItem: @Composable () -> Unit = { DuaSection("Suhoor", suhoor, chosenS.map { it.id }.toSet()) { ids -> vm.edit { it[Keys.SUHOOR_DUAS] = ids.joinToString(",") } } }
+            val iftarItem: @Composable () -> Unit = { DuaSection("Iftar", iftar, chosenI.map { it.id }.toSet()) { ids -> vm.edit { it[Keys.IFTAR_DUAS] = ids.joinToString(",") } } }
+            item { if (iftarFirst) iftarItem() else suhoorItem() }
+            item { if (iftarFirst) suhoorItem() else iftarItem() }
+            item { Body("The duas marked “On widget” appear on the Suhoor & Iftar widget. Each shows its source and grade.", muted = true, size = 12) }
         }
     }
 }
@@ -95,27 +106,39 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
 @Composable
 private fun DuaSection(title: String, all: List<Dua>, chosen: Set<String>, save: (List<String>) -> Unit) {
     val p = LocalPalette.current
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    // One dua at a time: the first one picked for the widget, or the first one in the list.
+    val main = all.firstOrNull { it.id in chosen } ?: all.firstOrNull()
+    val more = all.filter { it.id != main?.id }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Eyebrow("$title duas · tap to show or hide on the widget")
-        all.forEach { d ->
-            val on = d.id in chosen
-            GlassCard(Modifier.fillMaxWidth(), onClick = {
-                val next = if (on) chosen - d.id else chosen + d.id
-                if (next.isNotEmpty()) save(all.map { it.id }.filter { it in next })
-            }) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.translit, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        Chip(if (on) "On widget" else "Off", on) {
-                            val next = if (on) chosen - d.id else chosen + d.id
-                            if (next.isNotEmpty()) save(all.map { it.id }.filter { it in next })
-                        }
-                    }
-                    Text(d.arabic, color = p.text, fontSize = 22.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
-                    Body(d.meaning, muted = true, size = 13)
-                    Body("${d.source} · ${d.grade}", muted = true, size = 12)
-                }
+        Eyebrow("$title dua")
+        if (main != null) DuaCard(main, main.id in chosen, all, chosen, save)
+        if (more.isNotEmpty()) {
+            Text(
+                if (expanded) "Hide other duas" else "More duas (${more.size})", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { expanded = !expanded }.padding(horizontal = 6.dp, vertical = 6.dp),
+            )
+            if (expanded) more.forEach { d -> DuaCard(d, d.id in chosen, all, chosen, save) }
+        }
+    }
+}
+
+@Composable
+private fun DuaCard(d: Dua, on: Boolean, all: List<Dua>, chosen: Set<String>, save: (List<String>) -> Unit) {
+    val p = LocalPalette.current
+    val toggle = {
+        val next = if (on) chosen - d.id else chosen + d.id
+        if (next.isNotEmpty()) save(all.map { it.id }.filter { it in next })
+    }
+    FlatCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(d.translit, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Chip(if (on) "On widget" else "Off widget", on) { toggle() }
             }
+            Text(d.arabic, color = p.text, fontSize = 22.sp, lineHeight = 40.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
+            Body(d.meaning, muted = true, size = 13)
+            Body("${d.source} · ${d.grade}", muted = true, size = 12)
         }
     }
 }

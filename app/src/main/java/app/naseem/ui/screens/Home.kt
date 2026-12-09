@@ -118,7 +118,6 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
         }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chip("Tasbeeh", false) { openSub("tasbeeh") }
                 Chip("Calendar", false) { openSub("calendar") }
                 Chip("Dua library", false) { openSub("duas") }
                 Chip("Zakat", false) { openSub("zakat") }

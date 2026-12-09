@@ -47,6 +47,11 @@ object WidgetUpdater {
         NextPrayerWidget().updateAll(ctx)
         MealWidget().updateAll(ctx)
         QuoteWidget().updateAll(ctx)
+        CountdownWidget().updateAll(ctx)
+        TasbeehWidget().updateAll(ctx)
+        HijriWidget().updateAll(ctx)
+        CustomWidget().updateAll(ctx)
+        WidgetSchedule.schedule(ctx)
     }
 }
 
@@ -59,18 +64,18 @@ internal fun widgetPalette(ctx: Context, s: UserSettings): Palette {
     return palette(dark, s.accent, s.amoled, s.accentHue)
 }
 
-private fun cp(c: Color) = ColorProvider(c)
+internal fun cp(c: Color) = ColorProvider(c)
 
-private fun style(c: Color, size: Int, bold: Boolean = true) =
+internal fun style(c: Color, size: Int, bold: Boolean = true) =
     TextStyle(color = cp(c), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
 
-private fun relative(from: ZonedDateTime, to: ZonedDateTime): String {
+internal fun relative(from: ZonedDateTime, to: ZonedDateTime): String {
     val m = Duration.between(from, to).toMinutes().coerceAtLeast(0)
     return if (m >= 60) "in ${m / 60} h ${m % 60} min" else "in $m min"
 }
 
 @Composable
-private fun Shell(p: Palette, content: @Composable () -> Unit) {
+internal fun Shell(p: Palette, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     Column(
         GlanceModifier.fillMaxSize().background(cp(p.surface)).cornerRadius(18.dp).padding(14.dp)
@@ -80,7 +85,7 @@ private fun Shell(p: Palette, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun NoPlace(p: Palette) = Shell(p) {
+internal fun NoPlace(p: Palette) = Shell(p) {
     Text("Open Naseem", style = style(p.text, 16))
     Text("Set your location to see times.", style = style(p.muted, 12, false))
 }
@@ -121,7 +126,7 @@ class NextPrayerWidget : GlanceAppWidget() {
     }
 }
 
-class NextPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
+class NextPrayerWidgetReceiver : NaseemWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NextPrayerWidget()
 }
 
@@ -165,7 +170,7 @@ class MealWidget : GlanceAppWidget() {
     }
 }
 
-class MealWidgetReceiver : GlanceAppWidgetReceiver() {
+class MealWidgetReceiver : NaseemWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MealWidget()
 }
 
@@ -188,6 +193,6 @@ class QuoteWidget : GlanceAppWidget() {
     }
 }
 
-class QuoteWidgetReceiver : GlanceAppWidgetReceiver() {
+class QuoteWidgetReceiver : NaseemWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = QuoteWidget()
 }

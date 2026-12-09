@@ -21,6 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -164,129 +172,189 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
         return
     }
     val p = LocalPalette.current
-    Column(Modifier.fillMaxSize()) {
-        Heading("Quran", Modifier.padding(start = 20.dp, top = 14.dp, end = 20.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Surah", "Juz", "Page", "Saved").forEachIndexed { i, n -> Chip(n, tab == i) { tab = i } }
+    val bottom = 24.dp + LocalBottomInset.current
+    var typedPage by remember { mutableStateOf("") }
+    when {
+        error != null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Body(error ?: "", muted = true); PillButton("Try again") { retry++ }
         }
-        notice?.let { Body(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), muted = true, size = 13) }
-        when {
-            error != null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Body(error ?: "", muted = true); PillButton("Try again") { retry++ }
+        list == null -> Body("Loading…", Modifier.padding(20.dp), muted = true)
+        else -> {
+            val jump = remember(query) {
+                val m = Regex("^\\s*(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})\\s*$").find(query)
+                if (m == null) null else (m.groupValues[1].toInt() to m.groupValues[2].toInt())
             }
-            list == null -> Body("Loading…", Modifier.padding(20.dp), muted = true)
-            tab == 0 -> {
-                BasicTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    textStyle = TextStyle(color = p.text, fontSize = 16.sp),
-                    cursorBrush = SolidColor(p.accent),
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp),
-                    decorationBox = { inner -> if (query.isEmpty()) Text("Search surah, or jump to 2:255", color = p.muted, fontSize = 16.sp); inner() },
-                )
-                val jump = remember(query) {
-                    val m = Regex("^\\s*(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})\\s*$").find(query)
-                    if (m == null) null else (m.groupValues[1].toInt() to m.groupValues[2].toInt())
-                }
-                val shown = remember(list, query) {
-                    val q = query.trim().lowercase()
-                    if (q.isEmpty()) list else list.filter { it.english.lowercase().contains(q) || it.number.toString() == q || it.arabic.contains(q) || it.meaning.lowercase().contains(q) }
-                }
-                LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (jump != null) {
-                        val js = list.getOrNull(jump.first - 1)
-                        if (js != null && jump.second in 1..js.ayahs) item(key = "jump") {
-                            FlatCard(Modifier.fillMaxWidth(), onClick = { openAyah(js, jump.second) }) {
-                                Column { Body("Go to", muted = true, size = 12); Body("${js.english} · ayah ${jump.second}") }
-                            }
+            val shown = remember(list, query) {
+                val q = query.trim().lowercase()
+                if (q.isEmpty()) list else list.filter { it.english.lowercase().contains(q) || it.number.toString() == q || it.arabic.contains(q) || it.meaning.lowercase().contains(q) }
+            }
+            val last = list.getOrNull(s.quranSurah - 1)
+            val quick = listOf(Triple("Ayatul Kursi", 2, 255), Triple("Surah Yaseen", 36, 1), Triple("Surah Al-Mulk", 67, 1), Triple("Surah Al-Kahf", 18, 1))
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (query.isEmpty()) {
+                    item(key = "hero", span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("THE NOBLE QURAN", color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.text, fontSize = 34.sp, lineHeight = 56.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                            Text("Read, listen and reflect, one ayah at a time.", color = p.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
                         }
                     }
-                    if (query.isEmpty()) item(key = "continue") {
-                        val last = list.getOrNull(s.quranSurah - 1)
+                }
+                notice?.let { n -> item(key = "notice", span = { GridItemSpan(maxLineSpan) }) { Body(n, muted = true, size = 13) } }
+                if (query.isEmpty()) {
+                    item(key = "continue", span = { GridItemSpan(maxLineSpan) }) {
                         FlatCard(Modifier.fillMaxWidth(), onClick = {
                             if (s.quranMode == 1) openPage = s.quranPage.coerceIn(1, 604)
                             else if (last != null) openAyah(last, s.quranAyah)
                         }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Eyebrow("Continue reading")
+                                    Eyebrow("Last read")
                                     Text(
                                         if (s.quranMode == 1) "Page ${s.quranPage.coerceIn(1, 604)}" else "${last?.english ?: "Al-Fatihah"} · ayah ${s.quranAyah}",
                                         color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp),
                                     )
                                     Body(if (s.quranMode == 1) "Reading mode · Madani Mushaf" else "Translation mode", muted = true, size = 12)
                                 }
-                                Text(last?.arabic.orEmpty(), color = p.text, fontSize = 24.sp, fontFamily = FontFamily.Serif)
+                                Text(last?.arabic.orEmpty(), color = p.text, fontSize = 26.sp, fontFamily = FontFamily.Serif)
                             }
                         }
                     }
-                    itemsIndexed(shown, key = { _, it -> it.number }) { _, sr ->
-                        FlatCard(Modifier.fillMaxWidth(), onClick = { openAyah(sr, 0) }, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                    item(key = "quicklabel", span = { GridItemSpan(maxLineSpan) }) { Eyebrow("Quick links") }
+                    gridItems(quick, key = { it.first }) { (label, sn, an) ->
+                        val target = list.getOrNull(sn - 1)
+                        FlatCard(Modifier.fillMaxWidth(), onClick = { if (target != null) openAyah(target, an) }, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(label, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (an > 1) "$sn:$an" else (target?.arabic ?: ""), color = p.muted, fontSize = 13.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(top = 8.dp)) { UnderlineTabs(listOf("Surah", "Juz", "Page", "Saved"), tab) { tab = it } }
+                }
+                when (tab) {
+                    0 -> {
+                        item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                            BasicTextField(
+                                value = query, onValueChange = { query = it }, singleLine = true,
+                                textStyle = TextStyle(color = p.text, fontSize = 16.sp),
+                                cursorBrush = SolidColor(p.accent),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                                decorationBox = { inner -> if (query.isEmpty()) Text("Search surah, or jump to 2:255", color = p.muted, fontSize = 16.sp); inner() },
+                            )
+                        }
+                        if (jump != null) {
+                            val js = list.getOrNull(jump.first - 1)
+                            if (js != null && jump.second in 1..js.ayahs) item(key = "jump", span = { GridItemSpan(maxLineSpan) }) {
+                                FlatCard(Modifier.fillMaxWidth(), onClick = { openAyah(js, jump.second) }) {
+                                    Column { Body("Go to", muted = true, size = 12); Body("${js.english} · ayah ${jump.second}") }
+                                }
+                            }
+                        }
+                        gridItems(shown, key = { "s${it.number}" }) { sr -> SurahTile(sr) { openAyah(sr, 0) } }
+                    }
+                    1 -> gridItemsIndexed(JuzStart, span = { _, _ -> GridItemSpan(maxLineSpan) }) { i, (sn, an) ->
+                        val sr = list.getOrNull(sn - 1)
+                        FlatCard(Modifier.fillMaxWidth(), onClick = { if (sr != null) openAyah(sr, an) }, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                NumberBadge(sr.number)
+                                NumberBadge(i + 1)
                                 Column(Modifier.weight(1f)) {
-                                    Text(sr.english, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    Body("${sr.meaning} · ${sr.revelation} · ${sr.ayahs} ayahs", muted = true, size = 12)
+                                    Text("Juz ${i + 1}", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Body("Starts at ${sr?.english ?: "Surah $sn"} $sn:$an", muted = true, size = 12)
                                 }
-                                Text(sr.arabic, color = p.text, fontSize = 22.sp, fontFamily = FontFamily.Serif)
+                                Text(sr?.arabic.orEmpty(), color = p.text, fontSize = 20.sp, fontFamily = FontFamily.Serif)
                             }
                         }
                     }
-                }
-            }
-            tab == 1 -> LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                itemsIndexed(JuzStart) { i, (sn, an) ->
-                    val sr = list.getOrNull(sn - 1)
-                    FlatCard(Modifier.fillMaxWidth(), onClick = { if (sr != null) openAyah(sr, an) }, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            NumberBadge(i + 1)
-                            Column(Modifier.weight(1f)) {
-                                Text("Juz ${i + 1}", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Body("Starts at ${sr?.english ?: "Surah $sn"} $sn:$an", muted = true, size = 12)
+                    2 -> {
+                        item(key = "pagehelp", span = { GridItemSpan(maxLineSpan) }) { Body("The Madani Mushaf, 604 pages. Swipe between pages.", muted = true, size = 14) }
+                        item(key = "pagecont", span = { GridItemSpan(maxLineSpan) }) {
+                            FlatCard(Modifier.fillMaxWidth(), onClick = { openPage = s.quranPage.coerceIn(1, 604) }) {
+                                Column { Body("Continue", muted = true, size = 12); Body("Page ${s.quranPage.coerceIn(1, 604)}") }
                             }
-                            Text(sr?.arabic.orEmpty(), color = p.text, fontSize = 20.sp, fontFamily = FontFamily.Serif)
+                        }
+                        item(key = "pagego", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                BasicTextField(
+                                    value = typedPage, onValueChange = { v -> if (v.length <= 3 && v.all { it.isDigit() }) typedPage = v }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                                    decorationBox = { inner -> if (typedPage.isEmpty()) Text("Go to page (1–604)", color = p.muted, fontSize = 16.sp); inner() },
+                                )
+                                PillButton("Open") { typedPage.toIntOrNull()?.takeIf { it in 1..604 }?.let { openPage = it } }
+                            }
                         }
                     }
-                }
-            }
-            tab == 2 -> Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Body("The Madani Mushaf, 604 pages. Swipe between pages.", muted = true, size = 14)
-                FlatCard(Modifier.fillMaxWidth(), onClick = { openPage = s.quranPage.coerceIn(1, 604) }) {
-                    Column { Body("Continue", muted = true, size = 12); Body("Page ${s.quranPage.coerceIn(1, 604)}") }
-                }
-                var typed by remember { mutableStateOf("") }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BasicTextField(
-                        value = typed, onValueChange = { v -> if (v.length <= 3 && v.all { it.isDigit() }) typed = v }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp),
-                        decorationBox = { inner -> if (typed.isEmpty()) Text("Go to page (1–604)", color = p.muted, fontSize = 16.sp); inner() },
-                    )
-                    PillButton("Open") { typed.toIntOrNull()?.takeIf { it in 1..604 }?.let { openPage = it } }
-                }
-            }
-            else -> {
-                val marks = Bookmarks.all(s.bookmarks)
-                if (marks.isEmpty()) Body("Nothing saved yet. Tap an ayah and choose Bookmark, or “Save” on a page.", Modifier.padding(20.dp), muted = true)
-                LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(marks, key = { it }) { m ->
-                        val parts = m.split(':')
-                        val isPage = parts.firstOrNull() == "p"
-                        val sn = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                        val an = parts.getOrNull(2)?.toIntOrNull() ?: 1
-                        val sr = if (!isPage) list.getOrNull(sn - 1) else null
-                        FlatCard(Modifier.fillMaxWidth(), onClick = { if (isPage) openPage = sn.coerceIn(1, 604) else if (sr != null) openAyah(sr, an) }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (isPage) "Page $sn" else "${sr?.english ?: "Surah $sn"} · ayah $an", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Body(if (isPage) "Madani Mushaf" else "Ayah bookmark", muted = true, size = 12)
+                    else -> {
+                        val marks = Bookmarks.all(s.bookmarks)
+                        if (marks.isEmpty()) item(key = "nomarks", span = { GridItemSpan(maxLineSpan) }) {
+                            Body("Nothing saved yet. Tap an ayah and choose Bookmark, or “Save” on a page.", muted = true)
+                        }
+                        gridItems(marks, key = { "m$it" }, span = { GridItemSpan(maxLineSpan) }) { m ->
+                            val parts = m.split(':')
+                            val isPage = parts.firstOrNull() == "p"
+                            val sn = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                            val an = parts.getOrNull(2)?.toIntOrNull() ?: 1
+                            val sr = if (!isPage) list.getOrNull(sn - 1) else null
+                            FlatCard(Modifier.fillMaxWidth(), onClick = { if (isPage) openPage = sn.coerceIn(1, 604) else if (sr != null) openAyah(sr, an) }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (isPage) "Page $sn" else "${sr?.english ?: "Surah $sn"} · ayah $an", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        Body(if (isPage) "Madani Mushaf" else "Ayah bookmark", muted = true, size = 12)
+                                    }
+                                    Chip("Remove", false) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, m) } }
                                 }
-                                Chip("Remove", false) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, m) } }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** quran.com-style tabs: plain labels with an accent underline under the selected one. */
+@Composable
+private fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { i, n ->
+                val on = i == selected
+                Column(Modifier.weight(1f).clickable { onSelect(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(n, color = if (on) p.text else p.muted, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (on) p.accent else p.line.copy(alpha = 0f)))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+    }
+}
+
+/** One surah as a numbered tile: badge and Arabic name on top, then the English name, its meaning, and ayah count with revelation place. */
+@Composable
+private fun SurahTile(sr: Surah, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    FlatCard(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                NumberBadge(sr.number)
+                Spacer(Modifier.weight(1f))
+                Text(sr.arabic, color = p.text, fontSize = 21.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(sr.english, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sr.meaning, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${sr.ayahs} ayahs · ${sr.revelation}", color = p.muted, fontSize = 11.sp, maxLines = 1)
         }
     }
 }

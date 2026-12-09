@@ -85,9 +85,10 @@ internal fun LiquidNavigationBar(
     onScrubSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     style: LiquidNavigationStyle = LiquidNavigationStyle.Tabs,
+    shrink: () -> Float = { 0f },
 ) {
     key(style) {
-        LiquidNavigationBarContent(liquidState, items, selectedIndex, onSelect, onScrubSelect, modifier, style)
+        LiquidNavigationBarContent(liquidState, items, selectedIndex, onSelect, onScrubSelect, modifier, style, shrink)
     }
 }
 
@@ -100,8 +101,11 @@ private fun LiquidNavigationBarContent(
     onScrubSelect: (Int) -> Unit,
     modifier: Modifier,
     style: LiquidNavigationStyle,
+    shrink: () -> Float,
 ) {
     if (items.isEmpty()) return
+    // The bar really gets smaller (measured size, not a scaled picture), so the glass sees exactly the page behind the smaller shape.
+    val k = shrink().coerceIn(0f, 1f)
     val compact = style == LiquidNavigationStyle.Material3
     val pal = LocalPalette.current
     val isDark = pal.dark
@@ -152,7 +156,7 @@ private fun LiquidNavigationBarContent(
     val surfaceColor = pal.surface
     val railTint = railTint(isDark)
     val railState = rememberLiquidState()
-    val railHeight = if (compact) 60.dp else 64.dp
+    val railHeight = androidx.compose.ui.unit.lerp(if (compact) 60.dp else 64.dp, if (compact) 50.dp else 50.dp, k)
     val pressedScale = railHeight.value / (railHeight.value - 8f)
     val captionIndex = if (pressed) captionAtPress else selectedIndex
     val railMaxWidth = if (compact) {
@@ -167,7 +171,7 @@ private fun LiquidNavigationBarContent(
             (caption.size.width + 24.dp.roundToPx() + 6.dp.roundToPx() + 2 * 4.dp.roundToPx() + 1).toDp()
         }
         maxOf(280.dp, captionSlotWidth * count + 8.dp)
-    } else 360.dp
+    } else androidx.compose.ui.unit.lerp(360.dp, 290.dp, k)
 
     Box(
         modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -207,7 +211,7 @@ private fun LiquidNavigationBarContent(
                     .navigationRail(pageState, railTint, blurRadius = 1.5.dp))
                 NavigationGlyphs(
                     items, selectedIndex, captionIndex, compact, ink, ink,
-                    captured = true, onSelect = {}, modifier = Modifier.fillMaxSize().padding(4.dp),
+                    captured = true, onSelect = {}, modifier = Modifier.fillMaxSize().padding(4.dp), shrink = k,
                 )
             }
             // A has an opaque theme background. This covers the clearer source copy
@@ -274,7 +278,7 @@ private fun LiquidNavigationBarContent(
                 NavigationGlyphs(
                     items, selectedIndex, captionIndex, compact,
                     neutralInk, if (pressed) neutralInk else ink,
-                    captured = false, onSelect = { select(it) }, modifier = Modifier.fillMaxSize(),
+                    captured = false, onSelect = { select(it) }, modifier = Modifier.fillMaxSize(), shrink = k,
                 )
                 Box(
                     Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset {

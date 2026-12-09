@@ -2,6 +2,7 @@
 // Copyright (C) Clash Projects. Modified for Naseem: package, palette lookups, visibility.
 package app.naseem.ui.shell
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ internal fun NavigationGlyphs(
     captured: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    shrink: Float = 0f,
 ) {
     Row(modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, item ->
@@ -97,11 +99,11 @@ internal fun NavigationGlyphs(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
-                        Spacer(Modifier.height(2.dp))
-                        Text(
+                        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(androidx.compose.ui.unit.lerp(23.dp, 24.dp, shrink)))
+                        if (shrink < 0.99f) Spacer(Modifier.height(2.dp))
+                        if (shrink < 0.99f) Text(
                             text = item.label,
-                            modifier = textSemantics,
+                            modifier = textSemantics.alpha(1f - shrink),
                             color = tint,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
