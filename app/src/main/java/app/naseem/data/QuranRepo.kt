@@ -15,6 +15,9 @@ data class QWord(val pos: Int, val arabic: String, val gloss: String)
 
 data class Ayah(val number: Int, val arabic: String, val translation: String)
 
+/** A translation or tafsir offered by Quran.com ([lang] is the language name, for grouping). */
+data class TrOption(val id: Int, val name: String, val lang: String)
+
 /** Quran text from alquran.cloud (Uthmani text + Sahih International), cached on the device after the first read. */
 class QuranRepo(private val ctx: Context) {
     private val dir get() = File(ctx.filesDir, "quran").also { it.mkdirs() }
@@ -106,6 +109,66 @@ class QuranRepo(private val ctx: Context) {
         f.writeText(n.toString())
         n
     }
+
+    private suspend fun resourceList(name: String, url: String, key: String): List<TrOption> = withContext(Dispatchers.IO) {
+        val f = File(dir, name)
+        val saved = if (f.exists() && f.length() > 0) f.readText() else ""
+        val arr = runCatching { JSONObject(saved).getJSONArray(key) }.getOrNull() ?: run {
+            val body = Http.get(url)
+            val a = JSONObject(body).getJSONArray(key)
+            f.writeText(body)
+            a
+        }
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            TrOption(o.getInt("id"), o.optString("name"), o.optString("language_name").ifBlank { "other" })
+        }
+    }
+
+    /** Every translation Quran.com offers (cached after the first read). */
+    suspend fun translations(): List<TrOption> = resourceList("res_translations.json", "https://api.quran.com/api/v4/resources/translations", "translations")
+
+    /** Every tafsir Quran.com offers (cached after the first read). */
+    suspend fun tafsirs(): List<TrOption> = resourceList("res_tafsirs.json", "https://api.quran.com/api/v4/resources/tafsirs", "tafsirs")
+
+    /** One surah in a chosen translation: ayah number -> plain text. Cached per translation and surah. */
+    suspend fun translationMap(surah: Int, id: Int): Map<Int, String> = withContext(Dispatchers.IO) {
+        val f = File(dir, "tr_${id}_$surah.json")
+        val saved = if (f.exists() && f.length() > 0) f.readText() else ""
+        val verses = runCatching { JSONObject(saved).getJSONArray("verses") }.getOrNull() ?: run {
+            val body = Http.get("https://api.quran.com/api/v4/verses/by_chapter/$surah?translations=$id&per_page=300")
+            val a = JSONObject(body).getJSONArray("verses")
+            f.writeText(body)
+            a
+        }
+        val out = LinkedHashMap<Int, String>()
+        for (i in 0 until verses.length()) {
+            val v = verses.getJSONObject(i)
+            val t = v.optJSONArray("translations")?.optJSONObject(0)?.optString("text").orEmpty()
+            out[v.optInt("verse_number", i + 1)] = cleanTranslation(t)
+        }
+        out
+    }
+
+    /** The tafsir text for one ayah as plain paragraphs (blank line between paragraphs). Cached per tafsir and ayah. */
+    suspend fun tafsirText(tafsirId: Int, surah: Int, ayah: Int): String = withContext(Dispatchers.IO) {
+        val f = File(dir, "tafsir_${tafsirId}_${surah}_$ayah.txt")
+        if (f.exists() && f.length() > 0) f.readText() else {
+            val html = JSONObject(Http.get("https://api.quran.com/api/v4/tafsirs/$tafsirId/by_ayah/$surah:$ayah")).getJSONObject("tafsir").optString("text")
+            val text = plainText(html)
+            if (text.isBlank()) throw java.io.IOException("No tafsir for this ayah")
+            f.writeText(text)
+            text
+        }
+    }
+
+    private fun plainText(html: String): String {
+        val breaks = html.replace(Regex("(?i)</(p|div|h[1-6]|li)>|<br\\s*/?>"), "\n\n")
+        val s = android.text.Html.fromHtml(breaks, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+        return s.replace('\u00a0', ' ').replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
+    }
+
+    private fun cleanTranslation(t: String): String = plainText(t.replace(Regex("(?is)<sup[^>]*>.*?</sup>"), "")).replace("\n\n", " ")
 
     fun isCached(surah: Int) = File(dir, "surah_$surah.json").exists()
 }

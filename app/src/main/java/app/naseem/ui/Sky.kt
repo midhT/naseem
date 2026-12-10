@@ -120,6 +120,15 @@ private val STARS = listOf(
     .22f to .08f, .58f to .09f, .91f to .31f, .05f to .40f, .40f to .24f, .79f to .06f,
 )
 
+private fun darkSky(p: SkyPhase): Triple<Color, Color, Color> = when (p) {
+    SkyPhase.NIGHT -> Triple(Color(0xFF050B1F), Color(0xFF0E1B3D), Color(0xFF1B2F55))
+    SkyPhase.DAWN -> Triple(Color(0xFF1A2447), Color(0xFF6B4A6E), Color(0xFFE0916B))
+    SkyPhase.MORNING -> Triple(Color(0xFF1F3F6B), Color(0xFF3F7DB0), Color(0xFFA8CFE0))
+    SkyPhase.MIDDAY -> Triple(Color(0xFF14508F), Color(0xFF2F86CC), Color(0xFF7DC0EC))
+    SkyPhase.AFTERNOON -> Triple(Color(0xFF1D4A7A), Color(0xFF4F86AE), Color(0xFFE2C58E))
+    SkyPhase.SUNSET -> Triple(Color(0xFF1B1F4D), Color(0xFFA8446B), Color(0xFFF08A4B))
+}
+
 private fun lightSky(p: SkyPhase): Triple<Color, Color, Color> = when (p) {
     SkyPhase.NIGHT -> Triple(Color(0xFF2E3A6E), Color(0xFF4C5C99), Color(0xFF7782B8))
     SkyPhase.DAWN -> Triple(Color(0xFF6C7FB5), Color(0xFFE39FA0), Color(0xFFF3C58E))
@@ -137,16 +146,15 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
     val accent = pal.accent
     val ground = pal.bg
     // The sky is tinted by the app's own accent and theme: the same phases, but the colours come from the palette the person picked.
-    fun adapt(c: Color, k: Float = .20f): Color =
-        if (pal.dark) lerp(lerp(c, accent, k), ground, .22f) else lerp(c, accent, k * .4f)
-    // Light mode gets its own sky: real daylight blues, a rose-gold dawn, a warm sunset and a soft indigo night.
-    val tri = if (pal.dark) Triple(phase.top, phase.mid, phase.bottom) else lightSky(phase)
+    fun adapt(c: Color, k: Float = .10f): Color = lerp(c, accent, k)
+    val tri = if (pal.dark) darkSky(phase) else lightSky(phase)
+    val deep = lerp(Color(0xFF0A1410), accent, .10f)   // the land: always dark, so the caption on it stays readable in both themes
     val spec = tween<Color>(900)
     val top by animateColorAsState(adapt(tri.first), spec, label = "top")
     val mid by animateColorAsState(adapt(tri.second), spec, label = "mid")
     val bottom by animateColorAsState(adapt(tri.third), spec, label = "bottom")
-    val sunC by animateColorAsState(if (pal.dark) adapt(phase.sun, .12f) else (if (phase == SkyPhase.SUNSET || phase == SkyPhase.DAWN) Color(0xFFFFC07A) else Color(0xFFFFE699)), spec, label = "sun")
-    val glow by animateColorAsState(if (pal.dark) phase.sunGlow else Color(0x66FFE08A), spec, label = "glow")
+    val sunC by animateColorAsState(if (phase == SkyPhase.SUNSET || phase == SkyPhase.DAWN) Color(0xFFFFB36B) else Color(0xFFFFE699), spec, label = "sun")
+    val glow by animateColorAsState(Color(0x66FFE08A), spec, label = "glow")
     val fspec = tween<Float>(900)
     val sunA by animateFloatAsState(phase.sunAlpha, fspec, label = "sunA")
     val moonA by animateFloatAsState(phase.moonAlpha, fspec, label = "moonA")
@@ -161,7 +169,7 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
         val d = density
         drawRect(Brush.verticalGradient(0f to top, phase.midAt to mid, 1f to bottom))
         // light skies are pale at the horizon; a soft shade under the caption keeps the white text readable
-        if (!pal.dark) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66101A33)), startY = h * .45f, endY = h))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66080F1F)), startY = h * .40f, endY = h))
 
         // stars
         if (starA > 0.01f) {
@@ -204,10 +212,10 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
             p.close()
             drawPath(p, color)
         }
-        ridge(-.05f * w, .60f * w, 1f, listOf(0f to 1f, 0f to .65f, .18f to .58f, .37f to .72f, .55f to .24f, .73f to .57f, 1f to .42f, 1f to 1f), lerp(ground, accent, .10f).copy(alpha = .45f))
-        ridge(w - .55f * w + .07f * w, .55f * w, .8f, listOf(0f to 1f, 0f to .65f, .24f to .47f, .42f to .63f, .58f to .12f, .76f to .50f, 1f to .40f, 1f to 1f), lerp(ground, accent, .06f).copy(alpha = .62f))
-        drawOval(ground, topLeft = Offset(-.15f * w, h - 76f * d), size = Size(1.3f * w, 130f * d))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, ground.copy(alpha = .26f)), startY = h - 48f * d, endY = h), topLeft = Offset(0f, h - 48f * d), size = Size(w, 48f * d))
+        ridge(-.05f * w, .60f * w, 1f, listOf(0f to 1f, 0f to .65f, .18f to .58f, .37f to .72f, .55f to .24f, .73f to .57f, 1f to .42f, 1f to 1f), lerp(deep, tri.second, .35f))
+        ridge(w - .55f * w + .07f * w, .55f * w, .8f, listOf(0f to 1f, 0f to .65f, .24f to .47f, .42f to .63f, .58f to .12f, .76f to .50f, 1f to .40f, 1f to 1f), lerp(deep, tri.second, .18f))
+        drawOval(deep, topLeft = Offset(-.15f * w, h - 76f * d), size = Size(1.3f * w, 130f * d))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, deep.copy(alpha = .5f)), startY = h - 48f * d, endY = h), topLeft = Offset(0f, h - 48f * d), size = Size(w, 48f * d))
     }
 }
 

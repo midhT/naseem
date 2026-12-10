@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -134,6 +135,10 @@ fun MiniPlayer(
                 Box(Modifier.collapseScale(0.85f, collapse)) {
                     RoundButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 40.dp, "Play or pause") { player.toggle() }
                 }
+                // stop and dismiss: ends the recitation and removes the player
+                Box(Modifier.collapseScale(0.85f, collapse).size(36.dp).clip(CircleShape).clickable { player.stop() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, "Stop and close player", tint = p.muted, modifier = Modifier.size(20.dp))
+                }
             }
             // overall progress through the surah
             val f = player.fraction()
@@ -209,7 +214,9 @@ fun FullPlayer(player: AyahPlayer, reciters: List<Reciter>, onClose: () -> Unit,
                     Text("NOW PLAYING", color = p.muted, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Text("Quran recitation", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.size(44.dp))
+                Box(Modifier.size(44.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.stop(); onClose() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, "Stop and close player", tint = p.text)
+                }
             }
             Spacer(Modifier.weight(1f))
             // the artwork area: the ayah being recited, word by word
@@ -248,6 +255,7 @@ fun FullPlayer(player: AyahPlayer, reciters: List<Reciter>, onClose: () -> Unit,
             val left = if (player.sleepAtMs == 0L) 0L else ((player.sleepAtMs - nowMs) / 1000).coerceAtLeast(0)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("Reciter", false) { showReciters = true }
+                Chip("Stop", false) { player.stop(); onClose() }
                 Text(if (left > 0) "Sleep · ${countdown(left)}" else "Sleep", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
                 Chip("Off", player.sleepAtMs == 0L) { player.setSleep(0) }
                 listOf(15, 30, 60).forEach { m -> Chip("$m min", false) { player.setSleep(m) } }

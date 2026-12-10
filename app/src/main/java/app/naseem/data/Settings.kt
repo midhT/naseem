@@ -57,6 +57,8 @@ object Keys {
     val QURAN_MODE = intPreferencesKey("quran_mode")
     val QURAN_WBW = booleanPreferencesKey("quran_wbw")
     val QURAN_TR = booleanPreferencesKey("quran_tr")
+    val QURAN_TRANSLATION_ID = intPreferencesKey("quran_translation_id")
+    val QURAN_TAFSIR_ID = intPreferencesKey("quran_tafsir_id")
 }
 
 data class UserSettings(
@@ -100,6 +102,8 @@ data class UserSettings(
     val quranMode: Int = 0,
     val quranWbw: Boolean = false,
     val quranTr: Boolean = true,
+    val quranTranslationId: Int = 20,
+    val quranTafsirId: Int = 169,
 ) {
     val config: PrayerConfig get() = PrayerConfig(method, hanafi, highLat, adjust)
 }
@@ -161,6 +165,8 @@ class SettingsRepo(private val ctx: Context) {
             quranMode = p[Keys.QURAN_MODE] ?: 0,
             quranWbw = p[Keys.QURAN_WBW] ?: false,
             quranTr = p[Keys.QURAN_TR] ?: true,
+            quranTranslationId = p[Keys.QURAN_TRANSLATION_ID] ?: 20,
+            quranTafsirId = p[Keys.QURAN_TAFSIR_ID] ?: 169,
         )
     }
 }

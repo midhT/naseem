@@ -175,15 +175,12 @@ fun Root(vm: AppVm = viewModel()) {
                 val select: (Int) -> Unit = { i -> tab = i; sub = null }
                 LiquidNavigationBar(
                     liquidState, navItems, tab, onSelect = select, onScrubSelect = select,
-                    modifier = Modifier.align(Alignment.BottomCenter).then(if (player.active) Modifier.collapsingNavBar(collapse.progress) else Modifier),
-                    shrink = { if (player.active) 0f else collapse.progress() },
+                    modifier = Modifier.align(Alignment.BottomCenter).collapsingNavBar(collapse.progress),
                 )
-                if (player.active) {
-                    LiquidNavigationPill(
-                        liquidState, navItems[tab], onClick = { collapse.expand() },
-                        modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress),
-                    )
-                }
+                LiquidNavigationPill(
+                    liquidState, navItems[tab], onClick = { collapse.expand() },
+                    modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress),
+                )
             }
             AnimatedVisibility(
                 visible = fullPlayer && player.active,
