@@ -1,5 +1,6 @@
 package app.naseem
 
+import app.naseem.data.QuranRepo
 import app.naseem.data.Reciters
 import android.app.Application
 import android.content.Context
@@ -35,7 +36,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     init {
         // the player needs surah names and ayah counts to carry on into the next surah
         viewModelScope.launch {
-            val l = runCatching { app.naseem.data.QuranRepo(app).surahs() }.getOrNull()
+            val l = runCatching { QuranRepo(app).surahs() }.getOrNull()
             if (l != null) player.surahInfo = { n -> l.getOrNull(n - 1)?.let { it.english to it.ayahs } }
         }
         viewModelScope.launch { reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value) }

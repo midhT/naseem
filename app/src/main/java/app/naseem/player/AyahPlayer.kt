@@ -118,9 +118,9 @@ class AyahPlayer {
                 }
                 m.setOnCompletionListener {
                     // after the last ayah, carry on with the next surah in the same voice (nothing after Surah 114)
-                    val n = this.surah + 1
+                    val n = this@AyahPlayer.surah + 1
                     val info = if (n <= 114) surahInfo?.invoke(n) else null
-                    val voice = this.reciter
+                    val voice = this@AyahPlayer.reciter
                     if (info == null) stop() else handler.post { play(n, info.first, 1, info.second, voice) }
                 }
                 m.setOnErrorListener { _, _, _ -> fail("Audio could not be played. Check your connection."); true }
