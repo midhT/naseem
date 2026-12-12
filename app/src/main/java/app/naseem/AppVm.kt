@@ -33,6 +33,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<UserSettings?> = repo.flow.map<UserSettings, UserSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
+        // the player needs surah names and ayah counts to carry on into the next surah
+        viewModelScope.launch {
+            val l = runCatching { app.naseem.data.QuranRepo(app).surahs() }.getOrNull()
+            if (l != null) player.surahInfo = { n -> l.getOrNull(n - 1)?.let { it.english to it.ayahs } }
+        }
         viewModelScope.launch { reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value) }
         // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
         viewModelScope.launch {

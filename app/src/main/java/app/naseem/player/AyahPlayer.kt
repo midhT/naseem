@@ -56,6 +56,12 @@ class AyahPlayer {
     var sleepAtMs by mutableLongStateOf(0L)
         private set
 
+    /**
+     * Name and ayah count of a surah, supplied by the app (from the surah list). With it, a finished surah continues into the next one
+     * and [jumpToSurah] works; without it playback simply stops at the end of the surah.
+     */
+    var surahInfo: ((Int) -> Pair<String, Int>?)? = null
+
     val active: Boolean get() = current != 0
     val playing: Boolean get() = active && !paused && !loading
 
@@ -110,11 +116,24 @@ class AyahPlayer {
                     if (start > 0) it.seekTo(start)
                     it.start()
                 }
-                m.setOnCompletionListener { stop() }
+                m.setOnCompletionListener {
+                    // after the last ayah, carry on with the next surah in the same voice (nothing after Surah 114)
+                    val n = this.surah + 1
+                    val info = if (n <= 114) surahInfo?.invoke(n) else null
+                    val voice = this.reciter
+                    if (info == null) stop() else handler.post { play(n, info.first, 1, info.second, voice) }
+                }
                 m.setOnErrorListener { _, _, _ -> fail("Audio could not be played. Check your connection."); true }
                 m.prepareAsync()
             } catch (e: Exception) { fail("Audio could not be loaded.") }
         }
+    }
+
+    /** Starts surah [n] from its first ayah with the current reciter; does nothing without [surahInfo]. */
+    fun jumpToSurah(n: Int) {
+        if (n !in 1..114) return
+        val info = surahInfo?.invoke(n) ?: return
+        play(n, info.first, 1, info.second, reciter)
     }
 
     private fun fail(msg: String) { error = msg; stop(keepError = true) }
@@ -169,6 +188,7 @@ class AyahPlayer {
     fun stop(keepError: Boolean = false) {
         handler.removeCallbacks(tick); handler.removeCallbacks(sleepStop)
         stopAudio(); rec = null
+        Ambient.stopAll()
         if (!keepError) error = null
         current = 0; word = 0; loading = false; paused = false; positionMs = 0; durationMs = 0; sleepAtMs = 0L
     }

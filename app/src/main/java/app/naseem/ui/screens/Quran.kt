@@ -88,14 +88,24 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.naseem.AppVm
 import app.naseem.data.Ayah
+import app.naseem.ui.NaseemSwitch
 import app.naseem.data.Bookmarks
 import app.naseem.data.JuzStart
+import app.naseem.data.Hifz
 import app.naseem.data.Keys
+import app.naseem.data.Mushaf
+import app.naseem.data.MushafRepo
+import app.naseem.ui.TajweedLegend
+import app.naseem.ui.tajweedAnnotated
+import app.naseem.data.MushafPrefs
+import app.naseem.data.OfflineCard
 import app.naseem.data.PageAyah
 import app.naseem.data.QWord
 import app.naseem.data.QuranRepo
+import app.naseem.data.QuranTranslations
 import app.naseem.data.Reciters
 import app.naseem.data.Surah
+import app.naseem.data.TranslationsPicker
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
@@ -127,10 +137,13 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     var open by remember { mutableStateOf<Surah?>(null) }
     var openAt by remember { mutableIntStateOf(0) }
     var openPage by remember { mutableIntStateOf(0) }
+    var edition by remember { mutableStateOf(MushafPrefs.edition(ctx)) }
     var retry by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var tafsirKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var memory by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
 
     LaunchedEffect(retry) {
         error = null
@@ -154,6 +167,16 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
         } else { openAt = ayah; open = sr }
     }
 
+    if (memory) {
+        BackHandler { memory = false }
+        MemoryScreen(vm, s, repo) { memory = false }
+        return
+    }
+    if (searching && list != null) {
+        BackHandler { searching = false }
+        QuranSearchScreen(vm, s, repo, open = { sn, an -> searching = false; list.getOrNull(sn - 1)?.let { openAyah(it, an) } }, back = { searching = false })
+        return
+    }
     val tk = tafsirKey
     if (tk != null && list != null) {
         BackHandler { tafsirKey = null }
@@ -169,6 +192,18 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                 if (pg != null) { open = null; openPage = pg }
             }
         })
+        return
+    }
+    val ed = edition
+    if (openPage > 0 && list != null && ed != null) {
+        BackHandler { openPage = 0 }
+        MushafReaderScreen(
+            vm, s, list, ed, openPage, close = { openPage = 0 },
+            onEdition = { m ->
+                MushafPrefs.setEdition(ctx, m); edition = m
+            },
+            onVerse = { sn, an -> tafsirKey = sn to an },
+        )
         return
     }
     if (openPage > 0 && list != null) {
@@ -234,6 +269,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                             }
                         }
                     }
+                    item(key = "offline", span = { GridItemSpan(maxLineSpan) }) { OfflineCard(repo) }
                     item(key = "quicklabel", span = { GridItemSpan(maxLineSpan) }) { Eyebrow("Quick links") }
                     gridItems(quick, key = { it.first }) { (label, sn, an) ->
                         val target = list.getOrNull(sn - 1)
@@ -246,10 +282,15 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     }
                 }
                 item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(top = 8.dp)) { UnderlineTabs(listOf("Surah", "Juz", "Page", "Bookmarks"), tab) { tab = it } }
+                    Column(Modifier.padding(top = 8.dp)) { UnderlineTabs(listOf("Surah", "Juz", "Page", "Bookmarks", "Memory"), tab) { tab = it } }
                 }
                 when (tab) {
                     0 -> {
+                        item(key = "versesearch", span = { GridItemSpan(maxLineSpan) }) {
+                            FlatCard(Modifier.fillMaxWidth(), onClick = { searching = true }, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                                Text("Search verses in the whole Quran", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                         item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
                             BasicTextField(
                                 value = query, onValueChange = { query = it }, singleLine = true,
@@ -283,7 +324,13 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         }
                     }
                     2 -> {
-                        item(key = "pagehelp", span = { GridItemSpan(maxLineSpan) }) { Body("The Madani Mushaf, 604 pages. Swipe between pages.", muted = true, size = 14) }
+                        item(key = "pagehelp", span = { GridItemSpan(maxLineSpan) }) { Body("Swipe between pages. Pick a layout below.", muted = true, size = 14) }
+                        item(key = "pageed", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Chip("Flowing", edition == null) { MushafPrefs.setEdition(ctx, null); edition = null }
+                                Mushaf.entries.forEach { m -> Chip(m.label, edition == m) { MushafPrefs.setEdition(ctx, m); edition = m } }
+                            }
+                        }
                         item(key = "pagecont", span = { GridItemSpan(maxLineSpan) }) {
                             FlatCard(Modifier.fillMaxWidth(), onClick = { openPage = s.quranPage.coerceIn(1, 604) }) {
                                 Column { Body("Continue", muted = true, size = 12); Body("Page ${s.quranPage.coerceIn(1, 604)}") }
@@ -302,7 +349,19 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                             }
                         }
                     }
-                    else -> bookmarkItems(vm, s, repo, list, { sr, an -> openAyah(sr, an) }, { pg -> openPage = pg })
+                    3 -> bookmarkItems(vm, s, repo, list, { sr, an -> openAyah(sr, an) }, { pg -> openPage = pg })
+                    else -> {
+                        item(key = "memory", span = { GridItemSpan(maxLineSpan) }) {
+                            val st = Hifz.stats(ctx)
+                            FlatCard(Modifier.fillMaxWidth(), onClick = { memory = true }) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Eyebrow("Hifz memory")
+                                    Text("${st.total} ayahs in memory · ${st.due} due today", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Body("Add ayahs from any verse's menu (Memorise), then review them on a 1, 3, 7, 14, 30 and 60 day schedule.", muted = true, size = 13)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -368,9 +427,14 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
 
 /** What you can do with one ayah: hear it from here, bookmark it, copy or share the text. */
 @Composable
-private fun AyahActions(title: String, arabic: String, translation: String, marked: Boolean, onPlay: () -> Unit, onTafsir: () -> Unit, onBookmark: () -> Unit, onDismiss: () -> Unit) {
+private fun AyahActions(title: String, arabic: String, translation: String, marked: Boolean, onPlay: () -> Unit, onTafsir: () -> Unit, onBookmark: () -> Unit, onDismiss: () -> Unit, vm: AppVm, surah: Int, ayah: Int, total: Int) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
+    var memo by remember { mutableStateOf(false) }
+    var card by remember { mutableStateOf(false) }
+    if (memo) AddToMemorySheet(vm, surah, ayah, total) { memo = false; onDismiss() }
+    if (card) ShareCardDialog(title.substringBefore(" $surah:"), surah, ayah, arabic, translation) { card = false; onDismiss() }
+    if (memo || card) return
     val text = arabic + "\n\n" + translation + "\n— " + title
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(14.dp)) {
@@ -383,11 +447,8 @@ private fun AyahActions(title: String, arabic: String, translation: String, mark
                 cm.setPrimaryClip(ClipData.newPlainText("Quran", text))
                 onDismiss()
             }
-            ActionRow("Share") {
-                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
-                ctx.startActivity(Intent.createChooser(send, "Share ayah").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                onDismiss()
-            }
+            ActionRow("Memorise") { memo = true }
+            ActionRow("Share") { card = true }
         }
     }
 }
@@ -396,12 +457,14 @@ private fun AyahActions(title: String, arabic: String, translation: String, mark
 private fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading: Boolean, onMode: (Int) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     var showTr by remember { mutableStateOf(false) }
+    var showMulti by remember { mutableStateOf(false) }
     var trName by remember { mutableStateOf("") }
     LaunchedEffect(s.quranTranslationId) {
         trName = if (s.quranTranslationId == 20) "Saheeh International" else "Translation #${s.quranTranslationId}"
         try { repo.translations().firstOrNull { it.id == s.quranTranslationId }?.let { trName = it.name } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
     if (showTr) TranslationPicker(repo, s.quranTranslationId, { o -> vm.edit { it[Keys.QURAN_TRANSLATION_ID] = o.id } }) { showTr = false }
+    if (showMulti) TranslationsPicker(repo) { showMulti = false }
     var font by remember { mutableFloatStateOf(s.quranFont.toFloat()) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -431,6 +494,19 @@ private fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading:
                     Body(trName, muted = true, size = 12)
                 }
                 Chip("Change", false) { showTr = true }
+                Chip("More translations", false) { showMulti = true }
+            }
+            run {
+                val sctx = LocalContext.current
+                var tj by remember { mutableStateOf(MushafPrefs.tajweed(sctx)) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tajweed colours", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("Colour the recitation rules in verse-by-verse mode", muted = true, size = 12)
+                    }
+                    NaseemSwitch(s.glassUi, tj) { v -> tj = v; MushafPrefs.setTajweed(sctx, v) }
+                }
+                if (tj) TajweedLegend(p.dark, p.text)
             }
             if (!reading) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -449,7 +525,7 @@ private fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading:
 /** One ayah's Arabic. Word-by-word cells (Arabic over English) when [glosses] are loaded, otherwise plain text; the word being recited is lit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int) {
+private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null) {
     val p = LocalPalette.current
     if (glosses != null && glosses.isNotEmpty()) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -465,6 +541,8 @@ private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWord
         }
     } else if (playing && recWords != null && recWords.isNotEmpty()) {
         ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth())
+    } else if (tajweed != null) {
+        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
     } else {
         Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
     }
@@ -491,6 +569,18 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
     var glossMap by remember { mutableStateOf<Map<Int, List<QWord>>?>(null) }
     var glossError by remember { mutableStateOf(false) }
     var trMap by remember { mutableStateOf<Map<Int, String>?>(null) }
+    val rctx = LocalContext.current
+    var trTick by remember { mutableIntStateOf(0) }
+    val extraIds = remember(s.quranTranslationId, trTick) { QuranTranslations.selected(rctx).filter { it != s.quranTranslationId } }
+    var extras by remember { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
+    val tjOn = remember(trTick) { MushafPrefs.tajweed(rctx) }
+    var tjMap by remember { mutableStateOf<Map<Int, String>?>(null) }
+    LaunchedEffect(surah.number, tjOn) {
+        tjMap = if (!tjOn) null else try { MushafRepo.tajweed(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
+    LaunchedEffect(surah.number, extraIds) {
+        extras = if (extraIds.isEmpty()) emptyMap() else try { QuranTranslations.verses(repo, surah.number, extraIds) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyMap() }
+    }
 
     LaunchedEffect(surah.number, s.quranTranslationId) {
         trMap = null
@@ -529,7 +619,7 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
         if (a > 0 && player.surah == surah.number && !state.isScrollInProgress) state.animateScrollToItem(a.coerceAtMost(ayahs?.size ?: 1))
     }
     if (showReciters) ReciterDialog(reciters, reciter.id, { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; if (player.active) player.changeReciter(r) }) { showReciters = false }
-    if (showSettings) ReaderSettings(vm, s, repo, false, { _ -> onReading((state.firstVisibleItemIndex).coerceIn(1, ayahs?.size ?: 1)) }) { showSettings = false }
+    if (showSettings) ReaderSettings(vm, s, repo, false, { _ -> onReading((state.firstVisibleItemIndex).coerceIn(1, ayahs?.size ?: 1)) }) { showSettings = false; trTick++ }
     val sel = actionAyah
     if (sel != null) {
         val key = "a:${surah.number}:${sel.number}"
@@ -539,6 +629,7 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
             onTafsir = { onTafsir(surah.number, sel.number) },
             onBookmark = { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, key) } },
             onDismiss = { actionAyah = null },
+            vm = vm, surah = surah.number, ayah = sel.number, total = surah.ayahs,
         )
     }
 
@@ -602,8 +693,9 @@ private fun Reader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, st
                                     }.padding(3.dp),
                                 )
                             }
-                            AyahArabic(a, playing, if (s.quranWbw) glossMap?.get(a.number) else null, recWords, player.word, s.quranFont)
+                            AyahArabic(a, playing, if (s.quranWbw) glossMap?.get(a.number) else null, recWords, player.word, s.quranFont, tjMap?.get(a.number))
                             if (s.quranTr) Body(trMap?.get(a.number) ?: a.translation, muted = true, size = 15)
+                            if (s.quranTr) extras.forEach { (_, l) -> l.getOrNull(a.number - 1)?.let { t -> Body(t, muted = true, size = (15 * QuranTranslations.size(rctx)).toInt()) } }
                         }
                     }
                 }
@@ -694,6 +786,7 @@ private fun PageReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List
             onTafsir = { onTafsir(sel.surah, sel.number, page) },
             onBookmark = { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, akey) } },
             onDismiss = { actionAyah = null },
+            vm = vm, surah = sel.surah, ayah = sel.number, total = surahs.getOrNull(sel.surah - 1)?.ayahs ?: 0,
         )
     }
 

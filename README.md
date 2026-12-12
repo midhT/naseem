@@ -56,3 +56,11 @@ GPL-3.0 (see `LICENSE`). The navigation bar, its lens/highlight, the scroll-coll
 [liquid](https://github.com/FletchMcKee/liquid) library (Apache-2.0). The sky, the player and everything else are Naseem's own.
 
 See `PARITY.md` for what has and has not been ported from the web app.
+
+## Credits
+
+- [LastWave](https://github.com/Clash-Projects/lastwave-native) (Clash Projects, GPL-3.0): player, wavy seek bar, app chrome
+- [liquid](https://github.com/FletchMcKee/liquid) (FletchMcKee, Apache-2.0): liquid glass
+- [Quran.com](https://quran.com) and [alquran.cloud](https://alquran.cloud): Quran text, translations, tafsir, search, recitations
+- [HadeethEnc](https://hadeethenc.com): hadith
+- The original Naseem web app, which this app grew out of
