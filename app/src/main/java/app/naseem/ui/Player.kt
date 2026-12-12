@@ -291,7 +291,7 @@ private fun AmbientDialog(onDismiss: () -> Unit) {
             Text("Plays under the recitation. Nothing starts until you switch it on.", color = p.muted, fontSize = 12.sp)
             Text("Overall volume", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Slider(
-                value = Ambient.master, onValueChange = { v -> Ambient.setMaster(v) }, valueRange = 0f..1f,
+                value = Ambient.master, onValueChange = { v -> Ambient.updateMaster(v) }, valueRange = 0f..1f,
                 colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
             )
             Ambient.sounds.forEach { sd ->

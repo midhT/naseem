@@ -96,7 +96,7 @@ object Ambient {
         apply(id)
     }
 
-    fun setMaster(v: Float) {
+    fun updateMaster(v: Float) {
         master = v.coerceIn(0f, 1f)
         prefs?.edit()?.putFloat("master", master)?.apply()
         activeIds.forEach { apply(it) }
