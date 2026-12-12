@@ -78,9 +78,9 @@ class QuranRepo(private val ctx: Context) {
 
     /** Word-by-word for a whole surah: ayah number -> words (Quran.com v4). Cached after the first read. */
     suspend fun wordsOf(surah: Int): Map<Int, List<QWord>> = withContext(Dispatchers.IO) {
-        val f = File(dir, "words_$surah.json")
+        val f = File(dir, "words2_$surah.json")
         val body = if (f.exists() && f.length() > 0) f.readText() else {
-            val b = Http.get("https://api.quran.com/api/v4/verses/by_chapter/$surah?words=true&word_fields=text_uthmani&language=en&per_page=300")
+            val b = Http.chapterVerses("https://api.quran.com/api/v4/verses/by_chapter/$surah?words=true&word_fields=text_uthmani&language=en")
             if (JSONObject(b).optJSONArray("verses") == null) throw java.io.IOException("Word data unavailable")
             f.writeText(b); b
         }
@@ -133,10 +133,10 @@ class QuranRepo(private val ctx: Context) {
 
     /** One surah in a chosen translation: ayah number -> plain text. Cached per translation and surah. */
     suspend fun translationMap(surah: Int, id: Int): Map<Int, String> = withContext(Dispatchers.IO) {
-        val f = File(dir, "tr_${id}_$surah.json")
+        val f = File(dir, "tr2_${id}_$surah.json")
         val saved = if (f.exists() && f.length() > 0) f.readText() else ""
         val verses = runCatching { JSONObject(saved).getJSONArray("verses") }.getOrNull() ?: run {
-            val body = Http.get("https://api.quran.com/api/v4/verses/by_chapter/$surah?translations=$id&per_page=300")
+            val body = Http.chapterVerses("https://api.quran.com/api/v4/verses/by_chapter/$surah?translations=$id")
             val a = JSONObject(body).getJSONArray("verses")
             f.writeText(body)
             a

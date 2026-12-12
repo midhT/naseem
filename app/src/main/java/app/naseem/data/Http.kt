@@ -17,4 +17,20 @@ object Http {
             c.disconnect()
         }
     }
+
+    /** A Quran.com by_chapter call joined across pages (the API serves at most 50 verses a page). Returns {"verses":[...]}. */
+    fun chapterVerses(urlWithoutPaging: String): String {
+        val all = org.json.JSONArray()
+        var pg = 1
+        while (pg < 20) {
+            val o = org.json.JSONObject(get("$urlWithoutPaging&per_page=50&page=$pg"))
+            val v = o.optJSONArray("verses") ?: throw java.io.IOException("Unexpected reply")
+            for (i in 0 until v.length()) all.put(v.getJSONObject(i))
+            val pag = o.optJSONObject("pagination")
+            val next = if (pag == null || pag.isNull("next_page")) 0 else pag.optInt("next_page", 0)
+            if (next <= pg) break
+            pg = next
+        }
+        return org.json.JSONObject().put("verses", all).toString()
+    }
 }

@@ -203,6 +203,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                 MushafPrefs.setEdition(ctx, m); edition = m
             },
             onVerse = { sn, an -> tafsirKey = sn to an },
+            onTranslation = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> openPage = 0; openAt = an; open = sr } },
         )
         return
     }
@@ -542,7 +543,7 @@ private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWord
     } else if (playing && recWords != null && recWords.isNotEmpty()) {
         ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth())
     } else if (tajweed != null) {
-        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
+        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
     } else {
         Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
     }
@@ -769,7 +770,7 @@ private fun PageReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List
     if (showSettings) {
         ReaderSettings(vm, s, repo, true, { _ ->
             val first = heads[page]?.firstOrNull()
-            if (first != null) onTranslation(first.surah, first.number)
+            if (first != null) onTranslation(first.surah, first.number) else close()
         }) { showSettings = false }
     }
     val sel = actionAyah
@@ -806,7 +807,7 @@ private fun PageReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List
                 if (i == 0) {
                     vm.edit { it[Keys.QURAN_MODE] = 0 }
                     val first = heads[page]?.firstOrNull()
-                    if (first != null) onTranslation(first.surah, first.number)
+                    if (first != null) onTranslation(first.surah, first.number) else close()
                 }
             }
         }

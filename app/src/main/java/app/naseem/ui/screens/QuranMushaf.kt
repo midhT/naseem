@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -77,7 +78,7 @@ import kotlin.math.min
 @Composable
 fun MushafReaderScreen(
     vm: AppVm, s: UserSettings, surahs: List<Surah>, ed: Mushaf, startPage: Int,
-    close: () -> Unit, onEdition: (Mushaf?) -> Unit, onVerse: (surah: Int, ayah: Int) -> Unit,
+    close: () -> Unit, onEdition: (Mushaf?) -> Unit, onVerse: (surah: Int, ayah: Int) -> Unit, onTranslation: (surah: Int, ayah: Int) -> Unit,
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
@@ -85,6 +86,7 @@ fun MushafReaderScreen(
     val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, ed.pages - 1)) { ed.pages }
     var follow by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
+    val firstVerse = remember { mutableStateMapOf<Int, String>() }
     val page = pager.currentPage + 1
 
     if (picker) Dialog(onDismissRequest = { picker = false }) {
@@ -125,34 +127,40 @@ fun MushafReaderScreen(
                 Text("Page $page", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Body("of ${ed.pages} · ${ed.label}", muted = true, size = 12)
             }
+            Chip("Translation", false) {
+                vm.edit { it[app.naseem.data.Keys.QURAN_MODE] = 0 }
+                val v = firstVerse[page]
+                val sn = v?.substringBefore(':')?.toIntOrNull(); val an = v?.substringAfter(':')?.toIntOrNull()
+                if (sn != null && an != null) onTranslation(sn, an) else close()
+            }
             Chip("Layout", false) { picker = true }
         }
         if (player.active) Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(if (follow) "Following recitation" else "Follow recitation", follow) { follow = !follow }
         }
         HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
-            MushafPageView(vm, s, ed, idx + 1, onVerse)
+            MushafPageView(vm, s, ed, idx + 1, onVerse) { v -> firstVerse[idx + 1] = v }
         }
     }
 }
 
 @Composable
-private fun MushafPageView(vm: AppVm, s: UserSettings, ed: Mushaf, n: Int, onVerse: (Int, Int) -> Unit) {
+private fun MushafPageView(vm: AppVm, s: UserSettings, ed: Mushaf, n: Int, onVerse: (Int, Int) -> Unit, onFirst: (String) -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val player = vm.player
     var page by remember(ed, n) { mutableStateOf<MPage?>(null) }
-    var failed by remember(ed, n) { mutableStateOf(false) }
+    var failed by remember(ed, n) { mutableStateOf<String?>(null) }
     var retry by remember(ed, n) { mutableStateOf(0) }
     LaunchedEffect(ed, n, retry) {
-        failed = false
-        try { page = MushafRepo.page(ctx, ed, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+        failed = null
+        try { page = MushafRepo.page(ctx, ed, n); page?.lines?.firstOrNull()?.firstOrNull()?.let { onFirst(it.verse) } } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
     }
     val pg = page
     if (pg == null) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (failed) {
-                Body("This page needs an internet connection the first time you open it.", muted = true)
+            if (failed != null) {
+                Body("Could not load this page: $failed. Check your connection, or switch layout to Flowing.", muted = true)
                 PillButton("Try again") { retry++ }
             } else Body("Loading page $n…", muted = true)
         }

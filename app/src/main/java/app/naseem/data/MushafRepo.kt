@@ -40,11 +40,26 @@ object MushafRepo {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "mushaf").also { it.mkdirs() }
 
+    private const val QDC = "https://api.qurancdn.com/api/qdc"
+
+    /** Tries Quran.com, then its content-delivery twin; only a body that really holds verses is kept (and cached). */
+    private fun fetchVerses(path: String): String {
+        var last: Exception? = null
+        for (base in listOf(API, QDC)) {
+            try {
+                val b = Http.get(base + path)
+                if (JSONObject(b).optJSONArray("verses") != null) return b
+                last = java.io.IOException("Unexpected reply")
+            } catch (e: Exception) { last = e }
+        }
+        throw java.io.IOException(last?.message ?: "no reply")
+    }
+
     suspend fun page(ctx: Context, ed: Mushaf, n: Int): MPage = withContext(Dispatchers.IO) {
         val f = File(dir(ctx), "${ed.key}_$n.json")
-        val body = if (f.exists() && f.length() > 0) f.readText() else {
-            val url = "$API/verses/by_page/$n?mushaf=${ed.id}&words=true&per_page=50&word_fields=${ed.field},line_number,verse_key,position,char_type_name"
-            Http.get(url).also { f.writeText(it) }
+        val cached = if (f.exists() && f.length() > 0) f.readText() else null
+        val body = if (cached != null && runCatching { JSONObject(cached).getJSONArray("verses").length() > 0 }.getOrDefault(false)) cached else {
+            fetchVerses("/verses/by_page/$n?mushaf=${ed.id}&words=true&per_page=50&word_fields=${ed.field},line_number,verse_key,position,char_type_name").also { f.writeText(it) }
         }
         val verses = JSONObject(body).getJSONArray("verses")
         val byLine = sortedMapOf<Int, MutableList<MWord>>()
@@ -76,8 +91,21 @@ object MushafRepo {
 
     /** Tajweed-marked text of a whole surah: ayah number to the API's marked-up string. */
     suspend fun tajweed(ctx: Context, surah: Int): Map<Int, String> = withContext(Dispatchers.IO) {
-        val f = File(dir(ctx), "tajweed_$surah.json")
-        val body = if (f.exists() && f.length() > 0) f.readText() else Http.get("$API/verses/by_chapter/$surah?fields=text_uthmani_tajweed&words=false&per_page=300").also { f.writeText(it) }
+        val f = File(dir(ctx), "tajweed2_$surah.json")
+        val body = if (f.exists() && f.length() > 0) f.readText() else {
+            // the API serves at most 50 verses a page, so read every page and join them
+            val all = org.json.JSONArray()
+            var pg = 1
+            while (pg < 20) {
+                val o = JSONObject(fetchVerses("/verses/by_chapter/$surah?fields=text_uthmani_tajweed&words=false&per_page=50&page=$pg"))
+                val v = o.getJSONArray("verses")
+                for (i in 0 until v.length()) all.put(v.getJSONObject(i))
+                val next = o.optJSONObject("pagination")?.let { if (it.isNull("next_page")) 0 else it.optInt("next_page", 0) } ?: 0
+                if (next <= pg) break
+                pg = next
+            }
+            JSONObject().put("verses", all).toString().also { f.writeText(it) }
+        }
         val arr = JSONObject(body).getJSONArray("verses")
         val out = HashMap<Int, String>()
         for (i in 0 until arr.length()) {
