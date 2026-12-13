@@ -43,7 +43,7 @@ object QuranOffline {
     fun savedCount(ctx: Context): Int = (1..114).count { has(File(dir(ctx), "surah_$it.json")) }
 
     /** How many of the 604 Mushaf pages are saved. */
-    fun savedPages(ctx: Context): Int = (1..604).count { has(File(dir(ctx), "page_$it.json")) }
+    fun savedPages(ctx: Context): Int = minOf(MushafRepo.savedPages(ctx), QcfFonts.saved(ctx))
 
     private suspend fun <T> retry(block: suspend () -> T): T {
         var wait = 600L
@@ -73,15 +73,17 @@ object QuranOffline {
         }
     }
 
-    /** Downloads the 604 Mushaf pages one after another. */
+    /** Downloads the 604 printed pages and their fonts, one after another. */
     suspend fun downloadPages(ctx: Context, repo: QuranRepo, onProgress: (done: Int, total: Int) -> Unit) {
         for (n in 1..604) {
             currentCoroutineContext().ensureActive()
-            if (!has(File(dir(ctx), "page_$n.json"))) retry { repo.page(n) }
+            retry { MushafRepo.page(ctx, Mushaf.MADANI, n) }
+            retry { QcfFonts.family(ctx, n) ?: throw java.io.IOException("Page font unavailable") }
             onProgress(n, 604)
         }
     }
 }
+
 
 /** "Save Quran text offline": progress, count, Download / Cancel, and a second button for the Mushaf pages. */
 @Composable

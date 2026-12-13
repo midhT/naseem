@@ -1,7 +1,8 @@
 package app.naseem.ui.screens
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,16 +28,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -46,17 +52,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.naseem.AppVm
+import app.naseem.data.Bookmarks
+import app.naseem.data.Keys
 import app.naseem.data.MPage
+import app.naseem.data.MWord
 import app.naseem.data.Mushaf
 import app.naseem.data.MushafPrefs
 import app.naseem.data.MushafRepo
+import app.naseem.data.QcfFonts
 import app.naseem.data.QuranRepo
+import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
@@ -65,171 +76,354 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The printed Mushaf, line by line: each page shows its real lines (right to left, spread to the page width), in the chosen layout
- * (Madani 15-line, Indo-Pak, Indo-Pak 15- and 16-line). Swipe between pages, pinch to zoom, tap a verse for its menu.
- * Words come from Quran.com with their line numbers; the text is drawn with the system Arabic font (Madani) or the bundled Nastaleeq (Indo-Pak).
+ * The Mushaf page view of the original: the Quran as printed, line by line. Madani uses each page's own QCF font; the Indo-Pak
+ * editions use the bundled Nastaleeq. Swipe between pages, pinch to zoom (double-tap resets), tap a verse for its bar.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MushafReaderScreen(
-    vm: AppVm, s: UserSettings, surahs: List<Surah>, ed: Mushaf, startPage: Int,
-    close: () -> Unit, onEdition: (Mushaf?) -> Unit, onVerse: (surah: Int, ayah: Int) -> Unit, onTranslation: (surah: Int, ayah: Int) -> Unit,
+    vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah>, startPage: Int,
+    close: () -> Unit, onVerseMode: (surah: Int, ayah: Int) -> Unit,
+    onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit,
 ) {
-    val p = LocalPalette.current
     val ctx = LocalContext.current
-    val player = vm.player
-    val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, ed.pages - 1)) { ed.pages }
-    var follow by remember { mutableStateOf(false) }
-    var picker by remember { mutableStateOf(false) }
-    val firstVerse = remember { mutableStateMapOf<Int, String>() }
-    val page = pager.currentPage + 1
-
-    if (picker) Dialog(onDismissRequest = { picker = false }) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Mushaf layout", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-            Mushaf.entries.forEach { m ->
-                Text(
-                    m.label + if (m == ed) "  ✓" else "", color = if (m == ed) p.accent else p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { picker = false; if (m != ed) onEdition(m) }.padding(horizontal = 8.dp, vertical = 13.dp),
-                )
+    var ed by remember { mutableStateOf(MushafPrefs.edition(ctx)) }
+    var page0 by remember { mutableIntStateOf(startPage) }
+    val scope = rememberCoroutineScope()
+    key(ed) {
+        PagerScreen(vm, s, repo, surahs, ed, page0, close, onVerseMode, onTafsir, onTranslation, onPage) { newEd, verse ->
+            scope.launch {
+                val pg = if (verse != null) try { MushafRepo.pageOfVerse(ctx, newEd, verse.first, verse.second) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+                MushafPrefs.setEdition(ctx, newEd)
+                page0 = (pg ?: page0).coerceIn(1, newEd.pages)
+                ed = newEd
             }
-            Text(
-                "Flowing text (Madani, reflows to your screen)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { picker = false; onEdition(null) }.padding(horizontal = 8.dp, vertical = 13.dp),
-            )
-        }
-    }
-
-    // remember the place (the Madani layout shares the app's page counter)
-    LaunchedEffect(ed) {
-        snapshotFlow { pager.settledPage }.collectLatest { idx ->
-            if (ed == Mushaf.MADANI) vm.edit { it[app.naseem.data.Keys.QURAN_PAGE] = idx + 1 }
-        }
-    }
-    // follow the recitation onto the page the verse is on
-    LaunchedEffect(player.current, player.surah, follow) {
-        if (follow && player.active && player.current > 0) {
-            val pg = try { MushafRepo.pageOfVerse(ctx, ed, player.surah, player.current) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            if (pg != null && pg - 1 != pager.currentPage) pager.animateScrollToPage((pg - 1).coerceIn(0, ed.pages - 1))
-        }
-    }
-    LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress && pager.currentPage != pager.settledPage) { /* a swipe by the user: stop following */ follow = false } }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Chip("Back", false, close)
-            Column(Modifier.weight(1f)) {
-                Text("Page $page", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Body("of ${ed.pages} · ${ed.label}", muted = true, size = 12)
-            }
-            Chip("Translation", false) {
-                vm.edit { it[app.naseem.data.Keys.QURAN_MODE] = 0 }
-                val v = firstVerse[page]
-                val sn = v?.substringBefore(':')?.toIntOrNull(); val an = v?.substringAfter(':')?.toIntOrNull()
-                if (sn != null && an != null) onTranslation(sn, an) else close()
-            }
-            Chip("Layout", false) { picker = true }
-        }
-        if (player.active) Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(if (follow) "Following recitation" else "Follow recitation", follow) { follow = !follow }
-        }
-        HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
-            MushafPageView(vm, s, ed, idx + 1, onVerse) { v -> firstVerse[idx + 1] = v }
         }
     }
 }
 
 @Composable
-private fun MushafPageView(vm: AppVm, s: UserSettings, ed: Mushaf, n: Int, onVerse: (Int, Int) -> Unit, onFirst: (String) -> Unit) {
+private fun PagerScreen(
+    vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah>, ed: Mushaf, startPage: Int,
+    close: () -> Unit, onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit,
+    onEdition: (Mushaf, Pair<Int, Int>?) -> Unit,
+) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val player = vm.player
+    val scope = rememberCoroutineScope()
+    val reciters by vm.reciters.collectAsState()
+    val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
+    val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, ed.pages - 1)) { ed.pages }
+    val firstVerse = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
+    var follow by remember { mutableStateOf(true) }
+    var auto by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var settings by remember { mutableStateOf(false) }
+    var memorise by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var share by remember { mutableStateOf<Triple<Int, Int, Pair<String, String?>>?>(null) }
+    var zoom by remember { mutableFloatStateOf(MushafPrefs.zoom(ctx)) }
+    val page = pager.currentPage + 1
+    val head = firstVerse[page]
+    val headSurah = head?.let { surahs.getOrNull(it.first - 1) }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { pager.settledPage }.collect { idx ->
+            onPage(idx + 1)
+            kotlinx.coroutines.delay(600)
+            if (ed.pages == 604) vm.edit { it[Keys.QURAN_PAGE] = idx + 1 }
+            vm.edit { it[Keys.QURAN_MODE] = 1 }
+            selected = null
+        }
+    }
+    // a swipe by the reader pauses following; "Follow recitation" brings it back
+    LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress && !auto) follow = false }
+    LaunchedEffect(player.surah, player.current, follow) {
+        if (follow && player.current > 0) {
+            val pg = try { MushafRepo.pageOfVerse(ctx, ed, player.surah, player.current) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (pg != null && pg - 1 != pager.currentPage) {
+                auto = true
+                try { pager.animateScrollToPage((pg - 1).coerceIn(0, ed.pages - 1)) } finally { auto = false }
+            }
+        }
+    }
+
+    if (settings) MushafSettings(ed, zoom, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) }, onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) }) { settings = false }
+    memorise?.let { (sn, an) -> AddToMemorySheet(vm, sn, an, surahs.getOrNull(sn - 1)?.ayahs ?: an) { memorise = null } }
+    share?.let { (sn, an, t) -> ShareCardDialog(surahs.getOrNull(sn - 1)?.english ?: "Surah $sn", sn, an, t.first, t.second) { share = null } }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            QuranBar(
+                title = if (headSurah != null) "${headSurah.english} · Page $page" else "Page $page",
+                sub = (juzOfVerse(head).let { if (it > 0) "Juz $it · " else "" }) + ed.label,
+                onBack = close,
+            ) {
+                QIconButton(if (player.playing && player.current > 0) QI.PAUSE else QI.PLAY, "Play", tint = p.accent) {
+                    if (player.current > 0 && player.playing) player.toggle()
+                    else if (head != null) {
+                        val sr = surahs.getOrNull(head.first - 1)
+                        if (sr != null) { follow = true; player.play(sr.number, sr.english, head.second, sr.ayahs, reciter) }
+                    }
+                }
+                val pkey = "p:$page"
+                val psaved = Bookmarks.has(s.bookmarks, pkey)
+                QIconButton(if (psaved) QI.BOOKMARK_ON else QI.BOOKMARK, "Save page", tint = if (psaved) p.accent else p.text) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, pkey) } }
+                QIconButton(QI.SLIDERS, "Reading settings") { settings = true }
+            }
+            ModeSwitch(true, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { _ ->
+                vm.edit { it[Keys.QURAN_MODE] = 0 }
+                if (head != null) onVerseMode(head.first, head.second) else close()
+            }
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${ed.label.substringBefore(" ·")} · Page $page of ${ed.pages}", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                if (player.active && !follow) Chip("Follow recitation", false) { follow = true }
+            }
+            HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
+                MushafPageView(
+                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) },
+                    onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
+                    onSelect = { v -> selected = if (selected == v) null else v },
+                    onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
+                    nameOf = { sn -> surahs.getOrNull(sn - 1)?.english ?: "" },
+                )
+            }
+        }
+        val sel = selected
+        if (sel != null) {
+            val key = "a:${sel.first}:${sel.second}"
+            val marked = Bookmarks.has(s.bookmarks, key)
+            val sr = surahs.getOrNull(sel.first - 1)
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + LocalBottomInset.current, start = 12.dp, end = 12.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(22.dp)).padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.padding(start = 10.dp).weight(1.1f)) {
+                    Text("${sr?.english ?: "Surah ${sel.first}"} ${sel.first}:${sel.second}", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                }
+                VerseBtn("Play", QI.PLAY) { if (sr != null) { follow = true; player.play(sr.number, sr.english, sel.second, sr.ayahs, reciter) }; selected = null }
+                VerseBtn(if (marked) "Saved" else "Save", if (marked) QI.BOOKMARK_ON else QI.BOOKMARK) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, key) } }
+                VerseBtn("Translation", QI.NOTE) { vm.edit { it[Keys.QURAN_MODE] = 0 }; onTranslation(sel.first, sel.second) }
+                VerseBtn("Tafsir", QI.BOOK) { onTafsir(sel.first, sel.second) }
+                VerseBtn("Memorise", QI.PLUS) { memorise = sel }
+                VerseBtn("Share", QI.SHARE) {
+                    scope.launch {
+                        val l = try { repo.ayahs(sel.first) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                        val a = l?.getOrNull(sel.second - 1)
+                        if (a != null) share = Triple(sel.first, sel.second, a.arabic to a.translation)
+                    }
+                }
+                QIconButton(QI.CLOSE, "Close", tint = p.muted, size = 36.dp) { selected = null }
+            }
+        }
+    }
+}
+
+/** Juz of a verse, from the table of where each juz starts; 0 if unknown. */
+private fun juzOfVerse(v: Pair<Int, Int>?): Int {
+    if (v == null) return 0
+    var j = 0
+    app.naseem.data.JuzStart.forEachIndexed { i, (sn, an) -> if (v.first > sn || (v.first == sn && v.second >= an)) j = i + 1 }
+    return j
+}
+
+@Composable
+private fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        QIcon(icon, p.text, 20.dp)
+        Text(label, color = p.muted, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MushafSettings(ed: Mushaf, zoom: Float, onZoom: (Float) -> Unit, onEdition: (Mushaf) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Page view", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Script", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Mushaf.entries.forEach { m ->
+                Text(
+                    m.label + if (m == ed) "  ✓" else "", color = if (m == ed) p.accent else p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onEdition(m) }.padding(horizontal = 8.dp, vertical = 11.dp),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Zoom ${(zoom * 100).toInt()}%", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Chip("−", false) { onZoom(((zoom - 0.1f) * 10).toInt() / 10f) }
+                Chip("+", false) { onZoom(((zoom + 0.1f) * 10).toInt() / 10f) }
+                Chip("Reset", false) { onZoom(1f) }
+            }
+            Body("Pinch the page to zoom; double-tap resets.", muted = true, size = 12)
+            PillButton("Done", Modifier.fillMaxWidth()) { onDismiss() }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun MushafPageView(
+    vm: AppVm, ed: Mushaf, n: Int, zoomIn: Float, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
+    onFirst: (Int, Int) -> Unit, onSelect: (Pair<Int, Int>?) -> Unit, onStep: (Int) -> Unit, nameOf: (Int) -> String,
+) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val player = vm.player
     var page by remember(ed, n) { mutableStateOf<MPage?>(null) }
+    var fams by remember(ed, n) { mutableStateOf<Map<Int, FontFamily>>(emptyMap()) }
     var failed by remember(ed, n) { mutableStateOf<String?>(null) }
-    var retry by remember(ed, n) { mutableStateOf(0) }
+    var retry by remember(ed, n) { mutableIntStateOf(0) }
+    val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
+    val indoFace = remember { Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf") }
+    val indoFam = remember { FontFamily(indoFace) }
+
     LaunchedEffect(ed, n, retry) {
         failed = null
-        try { page = MushafRepo.page(ctx, ed, n); page?.lines?.firstOrNull()?.firstOrNull()?.let { onFirst(it.verse) } } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
+        try {
+            val pg = MushafRepo.page(ctx, ed, n)
+            if (pg.lines.isEmpty()) throw java.io.IOException("This page came back without its printed lines")
+            if (ed == Mushaf.MADANI) {
+                val map = HashMap<Int, FontFamily>()
+                for (fp in pg.lines.flatten().map { it.page }.distinct()) map[fp] = QcfFonts.family(ctx, fp) ?: throw java.io.IOException("The page font could not be loaded")
+                fams = map
+            }
+            pg.lines.firstOrNull()?.firstOrNull()?.let { onFirst(it.surah, it.ayah) }
+            page = pg
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
     }
     val pg = page
     if (pg == null) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (failed != null) {
-                Body("Could not load this page: $failed. Check your connection, or switch layout to Flowing.", muted = true)
+                Body("Could not load page $n: $failed", muted = true)
                 PillButton("Try again") { retry++ }
-            } else Body("Loading page $n…", muted = true)
+            } else {
+                // skeleton lines while the page and its font arrive
+                repeat(15) { Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp)).background(p.surface2).padding(vertical = 12.dp)) }
+            }
         }
         return
     }
-    val fam = remember(ed) { if (ed.indopak) FontFamily(Font("fonts/indopak_nastaleeq.ttf", ctx.assets)) else FontFamily.Serif }
-    val tm = rememberTextMeasurer()
-    val density = LocalDensity.current
-    var scale by remember { mutableFloatStateOf(1f) }
+
+    var zoom by remember { mutableFloatStateOf(zoomIn) }
     var tx by remember { mutableFloatStateOf(0f) }
     var ty by remember { mutableFloatStateOf(0f) }
     val vk = if (player.active) "${player.surah}:${player.current}" else ""
+    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
+    val indo = ed.indopak
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = 1f; tx = 0f; ty = 0f }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onSelect(null) }, onDoubleTap = { zoom = 1f; tx = 0f; ty = 0f; onZoom(1f) }) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     do {
                         val ev = awaitPointerEvent()
                         if (ev.changes.size > 1) {
-                            scale = (scale * ev.calculateZoom()).coerceIn(1f, 3f)
+                            zoom = (zoom * ev.calculateZoom()).coerceIn(0.6f, 3f)
                             val pan = ev.calculatePan(); tx += pan.x; ty += pan.y
                             ev.changes.forEach { it.consume() }
-                        } else if (scale > 1.02f) {
+                        } else if (zoom > 1.02f) {
                             val pan = ev.calculatePan(); tx += pan.x; ty += pan.y
                             ev.changes.forEach { it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
+                    onZoom(zoom)
                 }
             },
     ) {
-        val availPx = with(density) { (maxWidth - 28.dp).toPx() }
-        val base = s.quranFont.coerceIn(20, 44)
-        // one font size for the whole page: the widest line must still fit
-        val fontSp = remember(pg, availPx, base, fam) {
-            var widest = 1f
-            pg.lines.forEach { line ->
-                val w = line.sumOf { tm.measure(it.text, TextStyle(fontSize = base.sp, fontFamily = fam)).size.width } + (line.size - 1).coerceAtLeast(0) * with(density) { 6.dp.toPx() }
-                widest = max(widest, w.toFloat())
-            }
-            base * min(1f, availPx / widest)
-        }
+        val narrow = ed == Mushaf.MADANI && n <= 2
+        val availPx = with(density) { (maxWidth - 32.dp - 24.dp).toPx() } * (if (narrow) 0.8f else 1f)
+        val gapPx = 0.28f * 40f
+        val indoPaint = remember { Paint().also { it.typeface = indoFace; it.textSize = 40f } }
+        fun nat(line: List<MWord>): Float = line.sumOf { w ->
+            (if (indo) indoPaint.measureText(w.text) else QcfFonts.width40(w.page, w.text)).toDouble()
+        }.toFloat() + gapPx * (line.size - 1)
+        val natural = remember(pg, fams) { pg.lines.map { nat(it) } }
+        val widest = max(1f, natural.maxOrNull() ?: 1f)
+        val fs = max(8f, min(if (indo) 64f else 56f, 40f * availPx / widest))
+
         Column(
-            Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = tx; translationY = ty }
-                .verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
-                .padding(bottom = 24.dp + LocalBottomInset.current),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = tx; translationY = ty }
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomInset.current),
         ) {
-            pg.lines.forEach { line ->
-                val short = line.size <= 2
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (short) Arrangement.Center else Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        line.forEach { w ->
-                            val inVerse = w.verse == vk
-                            val on = inVerse && w.pos == player.word && !w.end
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 14.dp)) {
+                val surahName = pg.lines.lastOrNull()?.lastOrNull()?.surah ?: 0
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text(if (pg.juz > 0) "Juz ${pg.juz}" else "", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(nameOf(surahName), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                pg.lines.forEachIndexed { i, line ->
+                    val w0 = line.first()
+                    if (w0.ayah == 1 && w0.pos == 1) {
+                        // surah banner, then the bismillah where the surah has one of its own
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (p.dark) Color(0xFF3A3220) else Color(0xFFEFE5CC)).border(BorderStroke(1.5.dp, if (p.dark) Color(0xFF7A6A44) else Color(0xFFA99B7F)), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("surah", fontFamily = sura, fontSize = 34.sp, color = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22))
+                                Text("  " + w0.surah.toString().padStart(3, '0'), fontFamily = sura, fontSize = 34.sp, color = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22))
+                            }
+                        }
+                        if (w0.surah != 1 && w0.surah != 9) {
                             Text(
-                                w.text, color = if (on || inVerse) p.accent else p.text, fontSize = fontSp.sp, fontFamily = fam,
-                                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, softWrap = false,
-                                modifier = Modifier.padding(horizontal = if (short) 4.dp else 0.dp).clickable {
-                                    val sn = w.verse.substringBefore(':').toIntOrNull(); val an = w.verse.substringAfter(':').toIntOrNull()
-                                    if (sn != null && an != null) onVerse(sn, an)
-                                },
+                                if (indo) "بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ" else "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                                color = p.text, fontSize = (fs * 0.8f).sp, fontFamily = if (indo) indoFam else FontFamily.Serif, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             )
                         }
                     }
+                    val short = narrow || natural.getOrElse(i) { widest } < widest * 0.86f
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (short) Arrangement.spacedBy(with(density) { (fs * 0.28f).toDp() }, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            line.forEach { w ->
+                                val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
+                                val active = w.verse == vk && !w.end && w.pos == player.word
+                                val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
+                                Text(
+                                    w.text,
+                                    color = if (w.end) gold else p.text,
+                                    style = TextStyle(fontSize = fs.sp, lineHeight = (fs * (if (indo) 2.1f else 1.35f)).sp, fontFamily = fam, fontWeight = FontWeight.Normal),
+                                    softWrap = false,
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                                        .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent)
+                                        .clickable { onSelect(w.surah to w.ayah) },
+                                )
+                            }
+                        }
+                    }
                 }
+                Text("$n", color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NavBtn("Previous page", n > 1, Modifier.weight(1f)) { onStep(-1) }
+                NavBtn("Next page", n < ed.pages, Modifier.weight(1f)) { onStep(1) }
             }
         }
     }
+}
+
+@Composable
+private fun NavBtn(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = if (enabled) p.text else p.muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
 }
