@@ -351,7 +351,9 @@ private fun MushafPageView(
         }.toFloat() + gapPx * (line.size - 1)
         val natural = remember(pg, fams) { pg.lines.map { nat(it) } }
         val widest = max(1f, natural.maxOrNull() ?: 1f)
-        val fs = max(8f, min(if (indo) 64f else 56f, 40f * availPx / widest))
+        // fs is in pixels (the widths above are pixel widths at 40px); text sizes in Compose are sp, so convert
+        val fs = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
+        val fsSp = with(density) { fs.toSp() }
 
         Column(
             Modifier.fillMaxSize().horizontalScroll(hScroll).verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current),
@@ -380,7 +382,7 @@ private fun MushafPageView(
                         if (w0.surah != 1 && w0.surah != 9) {
                             Text(
                                 if (indo) "بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ" else "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-                                color = p.text, fontSize = (fs * 0.8f).sp, fontFamily = if (indo) indoFam else FontFamily.Serif, textAlign = TextAlign.Center,
+                                color = p.text, fontSize = fsSp * 0.8f, fontFamily = if (indo) indoFam else FontFamily.Serif, textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             )
                         }
@@ -399,10 +401,10 @@ private fun MushafPageView(
                                 Text(
                                     w.text,
                                     color = if (w.end) gold else p.text,
-                                    style = TextStyle(fontSize = fs.sp, lineHeight = (fs * (if (indo) 2.1f else 1.35f)).sp, fontFamily = fam, fontWeight = FontWeight.Normal),
+                                    style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
                                     softWrap = false,
-                                    modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                                        .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent)
+                                    modifier = Modifier
+                                        .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
                                         .clickable { onSelect(w.surah to w.ayah) },
                                 )
                             }
