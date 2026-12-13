@@ -262,7 +262,7 @@ fun LazyGridScope.bookmarkItems(vm: AppVm, s: UserSettings, repo: QuranRepo, sur
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Page $pn", color = LocalPalette.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Body("Madani Mushaf", muted = true, size = 12)
+                        Body("Uthmani Mushaf", muted = true, size = 12)
                     }
                     Chip("Remove", false) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, m) } }
                 }

@@ -11,7 +11,7 @@ data class Surah(val number: Int, val arabic: String, val english: String, val m
 data class PageAyah(val surah: Int, val surahEnglish: String, val surahArabic: String, val number: Int, val arabic: String, val translation: String, val juz: Int = 0)
 
 /** One word of an ayah with its English gloss (Quran.com word-by-word). [pos] matches the recitation timings. */
-data class QWord(val pos: Int, val arabic: String, val gloss: String)
+data class QWord(val pos: Int, val arabic: String, val gloss: String, val translit: String = "", val indo: String = "")
 
 data class Ayah(val number: Int, val arabic: String, val translation: String)
 
@@ -78,9 +78,9 @@ class QuranRepo(private val ctx: Context) {
 
     /** Word-by-word for a whole surah: ayah number -> words (Quran.com v4). Cached after the first read. */
     suspend fun wordsOf(surah: Int): Map<Int, List<QWord>> = withContext(Dispatchers.IO) {
-        val f = File(dir, "words2_$surah.json")
+        val f = File(dir, "words3_$surah.json")
         val body = if (f.exists() && f.length() > 0) f.readText() else {
-            val b = Http.chapterVerses("https://api.quran.com/api/v4/verses/by_chapter/$surah?words=true&word_fields=text_uthmani&language=en")
+            val b = Http.chapterVerses("https://api.quran.com/api/v4/verses/by_chapter/$surah?words=true&word_fields=text_uthmani,text_indopak&language=en")
             if (JSONObject(b).optJSONArray("verses") == null) throw java.io.IOException("Word data unavailable")
             f.writeText(b); b
         }
@@ -94,7 +94,7 @@ class QuranRepo(private val ctx: Context) {
             for (j in 0 until ws.length()) {
                 val w = ws.getJSONObject(j)
                 if (w.optString("char_type_name") != "word") continue
-                list += QWord(w.optInt("position"), w.optString("text_uthmani"), w.optJSONObject("translation")?.optString("text").orEmpty())
+                list += QWord(w.optInt("position"), w.optString("text_uthmani"), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty(), w.optString("text_indopak"))
             }
             out[ayah] = list
         }
@@ -190,6 +190,8 @@ data class Reciter(val id: String, val name: String)
 
 /** One verse of a recitation: where it starts and ends in the surah recording and, per word, [position, from, to] in milliseconds. */
 class VerseTiming(val ayah: Int, val from: Int, val to: Int, private val segments: List<IntArray>) {
+    /** [position, from, to] of one word, in milliseconds of the surah recording. */
+    fun segment(position: Int): IntArray? = segments.firstOrNull { it[0] == position }
     fun wordAt(ms: Int): Int = segments.lastOrNull { it[1] <= ms && it[2] >= ms }?.get(0) ?: segments.lastOrNull { it[1] <= ms }?.get(0) ?: 0
 }
 

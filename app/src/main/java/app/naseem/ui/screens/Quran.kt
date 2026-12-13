@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,117 +164,63 @@ private fun AyahActions(title: String, arabic: String, translation: String, mark
     }
 }
 
+/** The reading settings (Quran.com style bottom sheet); [onMode] is kept for old call sites and unused. */
 @Composable
-internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading: Boolean, onMode: (Int) -> Unit, onDismiss: () -> Unit) {
-    val p = LocalPalette.current
-    var showTr by remember { mutableStateOf(false) }
-    var showMulti by remember { mutableStateOf(false) }
-    var trName by remember { mutableStateOf("") }
-    LaunchedEffect(s.quranTranslationId) {
-        trName = if (s.quranTranslationId == 20) "Saheeh International" else "Translation #${s.quranTranslationId}"
-        try { repo.translations().firstOrNull { it.id == s.quranTranslationId }?.let { trName = it.name } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
-    }
-    if (showTr) TranslationPicker(repo, s.quranTranslationId, { o -> vm.edit { it[Keys.QURAN_TRANSLATION_ID] = o.id } }) { showTr = false }
-    if (showMulti) TranslationsPicker(repo) { showMulti = false }
-    var font by remember { mutableFloatStateOf(s.quranFont.toFloat()) }
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(max = 620.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp))
-                .verticalScroll(rememberScrollState()).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Reading settings", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Eyebrow("Mode")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Translation", !reading) { if (reading) { vm.edit { it[Keys.QURAN_MODE] = 0 }; onMode(0); onDismiss() } }
-                Chip("Reading (Mushaf)", reading) { if (!reading) { vm.edit { it[Keys.QURAN_MODE] = 1 }; onMode(1); onDismiss() } }
-            }
-            Eyebrow("Arabic size  ${font.toInt()}")
-            Slider(
-                value = font, onValueChange = { font = it }, valueRange = 20f..44f,
-                onValueChangeFinished = { vm.edit { it[Keys.QURAN_FONT] = font.toInt() } },
-                colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
-            )
-            Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.text, fontSize = font.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Show translation", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Switch(checked = s.quranTr, onCheckedChange = { v -> vm.edit { it[Keys.QURAN_TR] = v } })
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Translation", color = p.text, fontWeight = FontWeight.Bold)
-                Body(trName, muted = true, size = 12)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Change", false) { showTr = true }
-                    Chip("More translations", false) { showMulti = true }
-                }
-            }
-            run {
-                val mctx = LocalContext.current
-                var ed by remember { mutableStateOf(MushafPrefs.edition(mctx)) }
-                Text("Mushaf script", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Madani", !ed.indopak) { ed = Mushaf.MADANI; MushafPrefs.setEdition(mctx, ed) }
-                    Chip("Indo-Pak", ed.indopak) { if (!ed.indopak) { ed = Mushaf.INDOPAK; MushafPrefs.setEdition(mctx, ed) } }
-                }
-                Body("Used in verse-by-verse and Mushaf page views. Indo-Pak shows plain text (no tajweed colours or word-by-word).", muted = true, size = 12)
-            }
-            run {
-                val sctx = LocalContext.current
-                var tj by remember { mutableStateOf(MushafPrefs.tajweed(sctx)) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Tajweed colours", color = p.text, fontWeight = FontWeight.Bold)
-                        Body("Colour the recitation rules in verse-by-verse mode", muted = true, size = 12)
-                    }
-                    Switch(checked = tj, onCheckedChange = { v -> tj = v; MushafPrefs.setTajweed(sctx, v) })
-                }
-                var key by remember { mutableStateOf(false) }
-                if (tj) {
-                    Chip(if (key) "Hide colour key" else "Show colour key", key) { key = !key }
-                    if (key) TajweedLegend(p.dark, p.text)
-                }
-            }
-            if (!reading) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Word-by-word meaning", color = p.text, fontWeight = FontWeight.Bold)
-                        Body("English under each Arabic word (Quran.com data). Needs internet the first time per surah.", muted = true, size = 12)
-                    }
-                    Switch(checked = s.quranWbw, onCheckedChange = { v -> vm.edit { it[Keys.QURAN_WBW] = v } })
-                }
-            }
-            PillButton("Done") { onDismiss() }
-        }
-    }
+internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading: Boolean, onMode: (Int) -> Unit, onChanged: () -> Unit = {}, onDismiss: () -> Unit) {
+    ReadingSheet(vm, s, repo, onChanged = onChanged, onDismiss = onDismiss)
 }
 
-/** One ayah's Arabic. Word-by-word cells (Arabic over English) when [glosses] are loaded, otherwise plain text; the word being recited is lit. */
+/**
+ * One ayah's Arabic. With the word data loaded every word is its own tappable cell: a tap recites that word, a long press shows its meaning,
+ * the word being recited is lit, and an optional line of translation or transliteration sits under each word. Tajweed colours are plain text
+ * (Quran.com's tajweed markup is not split by word), so words are not tappable there. Without word data it falls back to plain text.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null, indo: String? = null) {
+private fun AyahArabic(
+    a: Ayah, playing: Boolean, words: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null,
+    indo: Boolean = false, below: String = "off", hold: String = "tr", onWord: (Int) -> Unit = {},
+) {
     val p = LocalPalette.current
     val ictx = LocalContext.current
     val indoFont = remember { try { FontFamily(android.graphics.Typeface.createFromAsset(ictx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
-    if (glosses != null && glosses.isNotEmpty()) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                glosses.forEach { w ->
-                    val on = playing && w.pos == curWord
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(w.arabic, color = if (on) p.accent else p.text, fontSize = fontSp.sp, fontFamily = FontFamily.Serif, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.playingTint(on))
-                        Text(w.gloss, color = if (on) p.accent else p.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 96.dp))
+    if (tajweed != null && !indo) {
+        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
+    } else if (words != null && words.isNotEmpty()) {
+        WordFlow(words, playing, curWord, fontSp, below, hold, indo, indoFont, onWord)
+    } else if (playing && recWords != null && recWords.isNotEmpty()) {
+        ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth(), TextAlign.Right)
+    } else {
+        Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun WordFlow(words: List<QWord>, playing: Boolean, curWord: Int, fontSp: Int, below: String, hold: String, indo: Boolean, indoFont: FontFamily, onWord: (Int) -> Unit) {
+    val p = LocalPalette.current
+    var tip by remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            words.forEach { w ->
+                val on = playing && w.pos == curWord
+                Box {
+                    Column(
+                        Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = { onWord(w.pos) }, onLongClick = { tip = w.pos })
+                            .background(if (on) p.accent.copy(alpha = if (p.dark) 0.28f else 0.2f) else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            if (indo && w.indo.isNotBlank()) w.indo else w.arabic, color = if (on) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * (if (indo) 2.0f else 1.7f)).sp,
+                            fontFamily = if (indo) indoFont else FontFamily.Serif, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        )
+                        val sub = when (below) { "tr" -> w.gloss; "tl" -> w.translit; else -> "" }
+                        if (sub.isNotBlank()) Text(sub, color = if (on) p.accent else p.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 96.dp))
                     }
+                    if (tip == w.pos) WordTip(wordTipText(hold, w.gloss, w.translit)) { tip = 0 }
                 }
             }
         }
-    } else if (indo != null) {
-        Text(indo, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 2.1f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = indoFont, modifier = Modifier.fillMaxWidth().playingTint(playing))
-    } else if (playing && recWords != null && recWords.isNotEmpty()) {
-        ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth(), TextAlign.Right)
-    } else if (tajweed != null) {
-        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
-    } else {
-        Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
     }
 }
 
@@ -307,10 +254,9 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
     val tjOn = remember(trTick) { MushafPrefs.tajweed(rctx) }
     var tjMap by remember { mutableStateOf<Map<Int, String>?>(null) }
     val indoOn = remember(trTick) { MushafPrefs.edition(rctx).indopak }
-    var indoMap by remember { mutableStateOf<Map<Int, String>?>(null) }
-    LaunchedEffect(surah.number, indoOn) {
-        indoMap = if (!indoOn) null else try { MushafRepo.indopak(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-    }
+    val below = remember(trTick) { MushafPrefs.wordBelow(rctx) }
+    val hold = remember(trTick) { MushafPrefs.wordHold(rctx) }
+    val trLayout = remember(trTick) { MushafPrefs.trLayout(rctx) }
     LaunchedEffect(surah.number, tjOn) {
         tjMap = if (!tjOn) null else try { MushafRepo.tajweed(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
@@ -326,13 +272,14 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
     }
     LaunchedEffect(player.surah, player.current) {
         recWords = null
-        if (player.current > 0 && player.surah == surah.number) recWords = Reciters.words(player.surah, player.current)
+        // only needed when the surah's word data could not be loaded (it carries the same words)
+        if (glossMap == null && player.current > 0 && player.surah == surah.number) recWords = Reciters.words(player.surah, player.current)
     }
-    LaunchedEffect(surah.number, s.quranWbw) {
+    // the word data (cached after the first read) drives tap-to-recite, hold-for-meaning, the Indo-Pak words and the highlight
+    LaunchedEffect(surah.number) {
         glossError = false
-        if (s.quranWbw) {
-            try { glossMap = repo.wordsOf(surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { glossMap = null; glossError = true }
-        }
+        glossMap = null
+        try { glossMap = repo.wordsOf(surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { glossMap = null; glossError = true }
     }
     LaunchedEffect(surah.number, retry) {
         error = null
@@ -360,7 +307,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
         }
     }
     if (showReciters) ReciterDialog(reciters, reciter.id, { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; if (player.active) player.changeReciter(r) }) { showReciters = false }
-    if (showSettings) ReaderSettings(vm, s, repo, false, { _ -> onReading((state.firstVisibleItemIndex).coerceIn(1, ayahs?.size ?: 1)) }) { showSettings = false; trTick++ }
+    if (showSettings) ReaderSettings(vm, s, repo, false, { _ -> onReading((state.firstVisibleItemIndex).coerceIn(1, ayahs?.size ?: 1)) }, { trTick++ }) { showSettings = false; trTick++ }
     var shareFor by remember { mutableStateOf<Ayah?>(null) }
     var memFor by remember { mutableStateOf<Ayah?>(null) }
     shareFor?.let { a -> ShareCardDialog(surah.english, surah.number, a.number, a.arabic, trMap?.get(a.number) ?: a.translation) { shareFor = null } }
@@ -386,7 +333,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
             if (player.loading) Body("Loading audio…", muted = true, size = 12)
         }
         player.error?.let { Body(it, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), muted = true, size = 13) }
-        if (glossError) Body("Word-by-word data needs an internet connection the first time for this surah.", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), muted = true, size = 13)
+        if (glossError && below != "off") Body("Word-by-word data needs an internet connection the first time for this surah.", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), muted = true, size = 13)
         val list = ayahs
         when {
             error != null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -420,9 +367,10 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
                             QIconButton(QI.NOTE, "Tafsir", tint = p.muted, size = 36.dp) { onTafsir(surah.number, a.number) }
                             QIconButton(QI.SHARE, "Share", tint = p.muted, size = 36.dp) { shareFor = a }
                         }
-                        AyahArabic(a, playing, if (s.quranWbw) glossMap?.get(a.number) else null, recWords, player.word, s.quranFont, tjMap?.get(a.number), indoMap?.get(a.number))
-                        if (s.quranTr) TrCard("R${s.quranTranslationId}", trMap?.get(a.number) ?: a.translation, 15)
-                        if (s.quranTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, (15 * QuranTranslations.size(rctx)).toInt()) } }
+                        AyahArabic(a, playing, glossMap?.get(a.number), recWords, player.word, s.quranFont, tjMap?.get(a.number), indoOn, below, hold) { pos -> player.playWord(surah.number, a.number, pos, reciter) }
+                        val trSize = (15 * QuranTranslations.size(rctx)).toInt()
+                        if (s.quranTr) TrCard("R${s.quranTranslationId}", trMap?.get(a.number) ?: a.translation, trSize, trLayout)
+                        if (s.quranTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, trSize, trLayout) } }
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
                 }
@@ -433,8 +381,13 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
 
 /** A translation under its verse: a tinted card with the translation's id in the corner, as in the original. */
 @Composable
-private fun TrCard(tag: String, text: String, size: Int) {
+private fun TrCard(tag: String, text: String, size: Int, layout: String = "line") {
     val p = LocalPalette.current
+    if (layout != "line") {
+        // "Text" and "Justified": no card, the verse reads as plain running text
+        Text(text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.6f).sp, textAlign = if (layout == "just") TextAlign.Justify else TextAlign.Start, modifier = Modifier.fillMaxWidth())
+        return
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.accent.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tag, color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.5f).sp)

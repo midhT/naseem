@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -93,13 +94,14 @@ fun MushafReaderScreen(
     vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah>, startPage: Int,
     close: () -> Unit, onVerseMode: (surah: Int, ayah: Int) -> Unit,
     onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit,
+    onFlowing: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val ctx = LocalContext.current
     var ed by remember { mutableStateOf(MushafPrefs.edition(ctx)) }
     var page0 by remember { mutableIntStateOf(startPage) }
     val scope = rememberCoroutineScope()
     key(ed) {
-        PagerScreen(vm, s, repo, surahs, ed, page0, close, onVerseMode, onTafsir, onTranslation, onPage) { newEd, verse ->
+        PagerScreen(vm, s, repo, surahs, ed, page0, close, onVerseMode, onTafsir, onTranslation, onPage, onFlowing) { newEd, verse ->
             scope.launch {
                 val pg = if (verse != null) try { MushafRepo.pageOfVerse(ctx, newEd, verse.first, verse.second) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
                 MushafPrefs.setEdition(ctx, newEd)
@@ -113,7 +115,7 @@ fun MushafReaderScreen(
 @Composable
 private fun PagerScreen(
     vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah>, ed: Mushaf, startPage: Int,
-    close: () -> Unit, onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit,
+    close: () -> Unit, onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit, onFlowing: (Int, Int) -> Unit,
     onEdition: (Mushaf, Pair<Int, Int>?) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -132,6 +134,7 @@ private fun PagerScreen(
     var share by remember { mutableStateOf<Triple<Int, Int, Pair<String, String?>>?>(null) }
     var zoom by remember { mutableFloatStateOf(MushafPrefs.zoom(ctx)) }
     var ayahMode by remember { mutableStateOf(MushafPrefs.ayahMode(ctx)) }
+    var holdTick by remember { mutableIntStateOf(0) }
     val page = pager.currentPage + 1
     val head = firstVerse[page]
     val headSurah = head?.let { surahs.getOrNull(it.first - 1) }
@@ -140,11 +143,19 @@ private fun PagerScreen(
         snapshotFlow { pager.settledPage }.collect { idx ->
             onPage(idx + 1)
             kotlinx.coroutines.delay(600)
+            MushafPrefs.setLastPage(ctx, ed, idx + 1)
             if (ed.pages == 604) vm.edit { it[Keys.QURAN_PAGE] = idx + 1 }
             vm.edit { it[Keys.QURAN_MODE] = 1 }
             selected = null
         }
     }
+    // remember the surah and ayah at the top of the page too, so "Continue reading" and the verse view pick up from here
+    LaunchedEffect(head) {
+        val h = head
+        if (h != null) { kotlinx.coroutines.delay(800); vm.edit { it[Keys.QURAN_SURAH] = h.first; it[Keys.QURAN_AYAH] = h.second } }
+    }
+    // the page being read is kept the moment the reader closes, not only after the 600 ms pause
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MushafPrefs.setLastPage(ctx, ed, pager.currentPage + 1) } }
     // a swipe by the reader pauses following; "Follow recitation" brings it back
     LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress && !auto) follow = false }
     LaunchedEffect(player.surah, player.current, follow) {
@@ -157,7 +168,15 @@ private fun PagerScreen(
         }
     }
 
-    if (settings) MushafSettings(ed, zoom, ayahMode, onAyahMode = { v -> ayahMode = v; MushafPrefs.setAyahMode(ctx, v) }, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) }, onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) }) { settings = false }
+    if (settings) ReadingSheet(
+        vm, s, repo,
+        onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) },
+        onChanged = {
+            zoom = MushafPrefs.zoom(ctx); ayahMode = MushafPrefs.ayahMode(ctx); holdTick++
+            // "Flowing text" was chosen: leave the printed pages for the flowing Reading view at this place
+            if (!MushafPrefs.printed(ctx)) head?.let { h -> settings = false; onFlowing(h.first, h.second) }
+        },
+    ) { settings = false }
     memorise?.let { (sn, an) -> AddToMemorySheet(vm, sn, an, surahs.getOrNull(sn - 1)?.ayahs ?: an) { memorise = null } }
     share?.let { (sn, an, t) -> ShareCardDialog(surahs.getOrNull(sn - 1)?.english ?: "Surah $sn", sn, an, t.first, t.second) { share = null } }
 
@@ -192,6 +211,7 @@ private fun PagerScreen(
                 MushafPageView(
                     vm, ed, idx + 1, zoom, ayahMode, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
+                    onWord = { w -> player.playWord(w.surah, w.ayah, w.pos, reciter) }, holdTick = holdTick,
                     onSelect = { v -> selected = if (selected == v) null else v },
                     onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
                     nameOf = { sn -> surahs.getOrNull(sn - 1)?.english ?: "" },
@@ -238,7 +258,7 @@ private fun juzOfVerse(v: Pair<Int, Int>?): Int {
 }
 
 @Composable
-private fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
+internal fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         QIcon(icon, p.text, 20.dp)
@@ -246,43 +266,14 @@ private fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun MushafSettings(ed: Mushaf, zoom: Float, ayahMode: Boolean, onAyahMode: (Boolean) -> Unit, onZoom: (Float) -> Unit, onEdition: (Mushaf) -> Unit, onDismiss: () -> Unit) {
-    val p = LocalPalette.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Page view", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Layout", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Printed lines", !ayahMode) { onAyahMode(false) }
-                Chip("Ayah per line", ayahMode) { onAyahMode(true) }
-            }
-            Text("Script", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Mushaf.entries.forEach { m ->
-                Text(
-                    m.label + if (m == ed) "  ✓" else "", color = if (m == ed) p.accent else p.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onEdition(m) }.padding(horizontal = 8.dp, vertical = 11.dp),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Zoom ${(zoom * 100).toInt()}%", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Chip("−", false) { onZoom(max(1f, ((zoom - 0.1f) * 10).toInt() / 10f)) }
-                Chip("+", false) { onZoom(((zoom + 0.1f) * 10).toInt() / 10f) }
-                Chip("Reset", false) { onZoom(1f) }
-            }
-            Body("Pinch the page to zoom; double-tap resets.", muted = true, size = 12)
-            PillButton("Done", Modifier.fillMaxWidth()) { onDismiss() }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MushafPageView(
     vm: AppVm, ed: Mushaf, n: Int, zoom: Float, ayahMode: Boolean, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
     onFirst: (Int, Int) -> Unit, onSelect: (Pair<Int, Int>?) -> Unit, onStep: (Int) -> Unit, nameOf: (Int) -> String,
+    onWord: (MWord) -> Unit, holdTick: Int,
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
@@ -364,10 +355,13 @@ private fun MushafPageView(
         val fs = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
         val fsSp = with(density) { fs.toSp() }
 
+        val hold = remember(holdTick) { MushafPrefs.wordHold(ctx) }
+        var tipFor by remember(ed, n) { mutableStateOf<MWord?>(null) }
         val word: @Composable (MWord) -> Unit = { w ->
             val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
             val active = w.verse == vk && !w.end && w.pos == player.word
             val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
+            Box {
             Text(
                 w.text,
                 color = if (w.end) gold else p.text,
@@ -375,8 +369,13 @@ private fun MushafPageView(
                 softWrap = false,
                 modifier = Modifier
                     .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
-                    .clickable { onSelect(w.surah to w.ayah) },
+                    .combinedClickable(
+                        onClick = { onSelect(w.surah to w.ayah); if (!w.end) onWord(w) },
+                        onLongClick = { if (!w.end) tipFor = w },
+                    ),
             )
+            if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
+            }
         }
         // "Ayah per line": the same words, regrouped so every ayah starts on its own line and wraps within itself
         val rows: List<List<MWord>> = if (!ayahMode) pg.lines else buildList {

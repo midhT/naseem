@@ -11,7 +11,7 @@ import java.io.File
  * Madani draws each page with its own QCF font, Indo-Pak with the bundled Nastaleeq. The 15- and 16-line Indo-Pak editions have their own page numbering.
  */
 enum class Mushaf(val key: String, val id: Int, val label: String, val pages: Int, val field: String, val qcf: Boolean) {
-    MADANI("qcf", 2, "Madani · printed pages", 604, "code_v1", true),
+    MADANI("qcf", 2, "Uthmani · printed pages", 604, "code_v1", true),
     INDOPAK("indopak", 2, "Indo-Pak script · 604 pages", 604, "text_indopak", true),
     INDOPAK15("indopak15", 6, "Indo-Pak 15-line", 610, "text_indopak", false),
     INDOPAK16("indopak16", 7, "Indo-Pak 16-line", 548, "text_indopak", false);
@@ -24,7 +24,7 @@ enum class Mushaf(val key: String, val id: Int, val label: String, val pages: In
 }
 
 /** One word on a printed line. [end] marks the ayah-end sign; [page] is the font page of its glyphs (Madani). */
-data class MWord(val verse: String, val pos: Int, val text: String, val end: Boolean, val page: Int = 0) {
+data class MWord(val verse: String, val pos: Int, val text: String, val end: Boolean, val page: Int = 0, val gloss: String = "", val translit: String = "") {
     val surah: Int get() = verse.substringBefore(':').toIntOrNull() ?: 0
     val ayah: Int get() = verse.substringAfter(':').toIntOrNull() ?: 0
 }
@@ -43,6 +43,21 @@ object MushafPrefs {
     /** Page view layout: false = printed lines, true = each ayah on its own line(s). */
     fun ayahMode(ctx: Context): Boolean = p(ctx).getBoolean("ayahmode", false)
     fun setAyahMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("ayahmode", on).apply() }
+    /** Reading layout: false = flowing surah text, true = the printed Mushaf pages. */
+    fun printed(ctx: Context): Boolean = p(ctx).getBoolean("printed", false)
+    fun setPrinted(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("printed", on).apply() }
+    /** What a held word shows: "tr" translation or "tl" transliteration. */
+    fun wordHold(ctx: Context): String = p(ctx).getString("wordhold", "tr") ?: "tr"
+    fun setWordHold(ctx: Context, v: String) { p(ctx).edit().putString("wordhold", v).apply() }
+    /** What shows under every word: "off", "tr" or "tl". */
+    fun wordBelow(ctx: Context): String = p(ctx).getString("wordbelow", "off") ?: "off"
+    fun setWordBelow(ctx: Context, v: String) { p(ctx).edit().putString("wordbelow", v).apply() }
+    /** Translation layout: "line" (a card per verse), "text" (flowing) or "just" (justified). */
+    fun trLayout(ctx: Context): String = p(ctx).getString("trlayout", "line") ?: "line"
+    fun setTrLayout(ctx: Context, v: String) { p(ctx).edit().putString("trlayout", v).apply() }
+    /** The page last read in each printed edition. */
+    fun lastPage(ctx: Context, ed: Mushaf): Int = p(ctx).getInt("last_${ed.key}", 0)
+    fun setLastPage(ctx: Context, ed: Mushaf, n: Int) { p(ctx).edit().putInt("last_${ed.key}", n).apply() }
     fun tajweed(ctx: Context): Boolean = p(ctx).getBoolean("tajweed", false)
     fun setTajweed(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("tajweed", on).apply() }
     fun zoom(ctx: Context): Float = p(ctx).getFloat("zoom", 1f).coerceIn(1f, 3f)
@@ -103,7 +118,7 @@ object MushafRepo {
                 }
                 if (text.isBlank()) continue
                 val line = w.optInt("line_number", 0)
-                byLine.getOrPut(line) { mutableListOf() } += MWord(vk, w.optInt("position"), text, end, w.optInt("v1_page", n))
+                byLine.getOrPut(line) { mutableListOf() } += MWord(vk, w.optInt("position"), text, end, w.optInt("v1_page", n), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty())
             }
         }
         MPage(n, juz, byLine.values.map { it.toList() })

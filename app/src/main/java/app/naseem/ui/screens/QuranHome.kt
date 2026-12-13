@@ -92,6 +92,10 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     var open by remember { mutableStateOf<Surah?>(null) }
     var openAt by remember { mutableIntStateOf(0) }
     var openPage by remember { mutableIntStateOf(0) }
+    var readSurah by remember { mutableStateOf<Surah?>(null) }
+    var readAt by remember { mutableIntStateOf(1) }
+    var printedTick by remember { mutableIntStateOf(0) }
+    val printed = remember(printedTick) { MushafPrefs.printed(ctx) }
     var tafsirKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var memory by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -112,7 +116,8 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     /** Opens a place in whichever view the switch is on. Page view needs the page number of the ayah, fetched once and remembered. */
     fun openAyah(sr: Surah, ayah: Int) {
         notice = null
-        if (s.quranMode == 1) {
+        if (s.quranMode == 1 && !printed) { readAt = ayah.coerceAtLeast(1); readSurah = sr }
+        else if (s.quranMode == 1) {
             scope.launch {
                 val pg = try { MushafRepo.pageOfVerse(ctx, edition, sr.number, ayah.coerceAtLeast(1)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 if (pg != null) openPage = pg else {
@@ -123,7 +128,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
         } else { openAt = ayah; open = sr }
     }
 
-    if (showSettings) ReaderSettings(vm, s, repo, s.quranMode == 1, { _ -> }) { showSettings = false }
+    if (showSettings) ReaderSettings(vm, s, repo, s.quranMode == 1, { _ -> }, { printedTick++; edition = MushafPrefs.edition(ctx) }) { showSettings = false }
     if (memory) {
         BackHandler { memory = false }
         MemoryScreen(vm, s, repo) { memory = false }
@@ -140,13 +145,25 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
         TafsirScreen(vm, s, repo, list, tk.first, tk.second) { tafsirKey = null }
         return
     }
+    val rs = readSurah
+    if (rs != null && list != null) {
+        BackHandler { readSurah = null }
+        ReadingFlow(
+            vm, s, repo, rs, list, readAt, close = { readSurah = null },
+            onVerseMode = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> readSurah = null; openAt = an; open = sr } },
+            onTafsir = { sn, an -> readAt = an; tafsirKey = sn to an },
+            onSurah = { n -> list.getOrNull(n - 1)?.let { readAt = 1; readSurah = it } },
+        )
+        return
+    }
     val o = open
     if (o != null) {
         BackHandler { open = null }
         VerseReader(vm, s, repo, o, openAt, close = { open = null }, onTafsir = { sn, an -> openAt = an; tafsirKey = sn to an }, onReading = { a ->
             scope.launch {
-                val pg = try { MushafRepo.pageOfVerse(ctx, edition, o.number, a) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-                if (pg != null) { open = null; openPage = pg } else notice = "Page view needs an internet connection the first time for this place."
+                val pg = if (!printed) null else try { MushafRepo.pageOfVerse(ctx, edition, o.number, a) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (!printed) { open = null; readAt = a.coerceAtLeast(1); readSurah = o }
+                else if (pg != null) { open = null; openPage = pg } else notice = "Page view needs an internet connection the first time for this place."
             }
         })
         return
@@ -159,6 +176,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
             onTafsir = { sn, an -> tafsirKey = sn to an },
             onTranslation = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> openPage = 0; openAt = an; open = sr } },
             onPage = { openPage = it },
+            onFlowing = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> openPage = 0; readAt = an; readSurah = sr } },
         )
         return
     }
@@ -198,7 +216,9 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     }
                 }
                 item(key = "hero", span = { GridItemSpan(maxLineSpan) }) {
-                    val started = s.quranSurah != 1 || s.quranAyah > 1 || s.quranPage > 1
+                    val savedPg = MushafPrefs.lastPage(ctx, edition).takeIf { it > 0 } ?: (if (edition.pages == 604) s.quranPage else 1)
+                    val showPage = pageMode && printed
+                    val started = s.quranSurah != 1 || s.quranAyah > 1 || s.quranPage > 1 || savedPg > 1
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -206,12 +226,13 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(p.surface2), contentAlignment = Alignment.Center) { QIcon(QI.BOOK, p.muted, 26.dp) }
                         Column(Modifier.weight(1f)) {
                             Eyebrow(if (started) "Continue reading" else "Begin reading")
-                            Text(if (pageMode) "Page ${s.quranPage.coerceIn(1, 604)}" else (last?.english ?: "Al-Fatihah"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text(if (pageMode) "${edition.label.substringBefore(" ·")} Mushaf" else "Ayah No. ${s.quranAyah.coerceAtLeast(1)}", color = p.muted, fontSize = 13.sp)
+                            Text(if (showPage) "Page ${savedPg.coerceIn(1, edition.pages)}" else (last?.english ?: "Al-Fatihah"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(if (showPage) "${edition.label.substringBefore(" ·")} Mushaf" else "Ayah No. ${s.quranAyah.coerceAtLeast(1)}", color = p.muted, fontSize = 13.sp)
                         }
                         Box(
                             Modifier.clip(RoundedCornerShape(50)).background(p.accent).clickable {
-                                if (pageMode) openPage = s.quranPage.coerceIn(1, 604) else if (last != null) { openAt = s.quranAyah; open = last }
+                                if (showPage) openPage = savedPg.coerceIn(1, edition.pages)
+                                else if (last != null) { if (pageMode) { readAt = s.quranAyah.coerceAtLeast(1); readSurah = last } else { openAt = s.quranAyah; open = last } }
                             }.padding(horizontal = 20.dp, vertical = 11.dp),
                         ) { Text("Read", color = p.onAccent, fontWeight = FontWeight.Bold) }
                     }
