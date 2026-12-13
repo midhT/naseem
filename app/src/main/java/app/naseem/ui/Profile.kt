@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.imePadding
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -368,6 +370,19 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val name = s.name.trim()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var cityQuery by remember { mutableStateOf("") }
+    var cityResults by remember { mutableStateOf<List<Place>>(emptyList()) }
+    fun searchCity() {
+        if (cityQuery.trim().length < 2) return
+        busy = true; note = null
+        scope.launch {
+            val r = runCatching { Locator.search(cityQuery) }
+            busy = false
+            r.onSuccess { cityResults = it; note = if (it.isEmpty()) "No place found. Try another spelling." else null }
+            r.onFailure { note = "City search needs an internet connection." }
+        }
+    }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) {
@@ -383,14 +398,23 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
         } else note = "Location permission was not granted. You can search for your city in Settings."
     }
     fun go(to: Int) { Haptics.tick(ctx, s.haptics); note = null; step = to.coerceIn(0, last) }
+    /** Skip everything at once. The one thing that cannot be skipped is where you pray from, because prayer times depend on it. */
+    fun skipAll() {
+        if (s.place != null) { Haptics.done(ctx, s.haptics); finish() }
+        else { go(3); note = "Choose where you pray from. Prayer times need a place." }
+    }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(last + 1) { i ->
                     val c by animateColorAsState(if (i <= step) p.accent else p.line, tween(300), label = "seg")
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c))
                 }
+            }
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f))
+                if (step != 3 && step != last) Text("Skip all", color = p.muted, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).clickable { skipAll() }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
             AnimatedContent(
                 targetState = step,
@@ -440,7 +464,21 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
                                 if (has) { busy = true; vm.useDeviceLocation(ctx) { err -> busy = false; note = err } }
                                 else locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
                             }
-                            Body("Prefer to type a city? Skip, and search for it in Settings.", muted = true, size = 13)
+                            Body("Or search for your city:", muted = true, size = 13)
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = cityQuery, onValueChange = { cityQuery = it }, singleLine = true,
+                                textStyle = TextStyle(color = p.text, fontSize = 17.sp), cursorBrush = SolidColor(p.accent),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { searchCity() }),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 14.dp),
+                                decorationBox = { inner -> if (cityQuery.isEmpty()) Text("Search any city in the world", color = p.muted, fontSize = 17.sp); inner() },
+                            )
+                            PillButton("Search", filled = false) { searchCity() }
+                            cityResults.forEach { r ->
+                                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).clickable { vm.setPlace(r); cityResults = emptyList(); cityQuery = ""; note = null }.padding(12.dp)) {
+                                    Column { Text(r.name, color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp); Body(r.zoneId, muted = true, size = 12) }
+                                }
+                            }
                         }
                         4 -> {
                             HeroScene(4, s.hanafi)
@@ -474,8 +512,11 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (step > 0) PillButton("Back", filled = false) { go(step - 1) } else Box(Modifier.width(1.dp))
                 Box(Modifier.weight(1f))
-                if (step in 1..4) Text("Skip", color = p.muted, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { go(step + 1) }.padding(14.dp))
-                PillButton(if (step == last) "Start" else "Next") { if (step == last) { Haptics.done(ctx, s.haptics); finish() } else go(step + 1) }
+                val needPlace = step == 3 && s.place == null
+                PillButton(if (step == last) "Start" else if (needPlace) "Choose a place first" else "Next") {
+                    if (needPlace) note = "Use your location or search for your city to continue."
+                    else if (step == last) { Haptics.done(ctx, s.haptics); finish() } else go(step + 1)
+                }
             }
         }
     }

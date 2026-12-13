@@ -13,8 +13,8 @@ import java.io.File
 enum class Mushaf(val key: String, val id: Int, val label: String, val pages: Int, val field: String, val qcf: Boolean) {
     MADANI("qcf", 2, "Madani · printed pages", 604, "code_v1", true),
     INDOPAK("indopak", 2, "Indo-Pak script · 604 pages", 604, "text_indopak", true),
-    INDOPAK15("indopak15", 6, "Indo-Pak 15-line", 610, "text_indopak_nastaleeq", false),
-    INDOPAK16("indopak16", 7, "Indo-Pak 16-line", 548, "text_indopak_nastaleeq", false);
+    INDOPAK15("indopak15", 6, "Indo-Pak 15-line", 610, "text_indopak", false),
+    INDOPAK16("indopak16", 7, "Indo-Pak 16-line", 548, "text_indopak", false);
 
     val indopak: Boolean get() = this != MADANI
 
@@ -42,8 +42,8 @@ object MushafPrefs {
     fun setPageMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("pagemode", on).apply() }
     fun tajweed(ctx: Context): Boolean = p(ctx).getBoolean("tajweed", false)
     fun setTajweed(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("tajweed", on).apply() }
-    fun zoom(ctx: Context): Float = p(ctx).getFloat("zoom", 1f).coerceIn(0.6f, 3f)
-    fun setZoom(ctx: Context, z: Float) { p(ctx).edit().putFloat("zoom", z.coerceIn(0.6f, 3f)).apply() }
+    fun zoom(ctx: Context): Float = p(ctx).getFloat("zoom", 1f).coerceIn(1f, 3f)
+    fun setZoom(ctx: Context, z: Float) { p(ctx).edit().putFloat("zoom", z.coerceIn(1f, 3f)).apply() }
 }
 
 /** Page-by-page text from the Quran.com v4 API, with each word's line number, cached on the device. */
@@ -71,11 +71,11 @@ object MushafRepo {
     private fun digits(n: Int) = n.toString().map { '٠' + (it - '0') }.joinToString("")
 
     suspend fun page(ctx: Context, ed: Mushaf, n: Int): MPage = withContext(Dispatchers.IO) {
-        val f = File(dir(ctx), (if (ed.qcf) "qcf_$n" else "${ed.key}_$n") + ".json")
+        val f = File(dir(ctx), (if (ed.qcf) "qcf_$n" else "${ed.key}2_$n") + ".json")
         val cached = if (f.exists() && f.length() > 0) f.readText() else null
         val body = if (cached != null && runCatching { JSONObject(cached).getJSONArray("verses").length() > 0 }.getOrDefault(false)) cached else {
             val q = if (ed.qcf) "mushaf=2&words=true&word_fields=code_v1,v1_page,page_number,line_number,position,char_type_name,verse_key,text_indopak&per_page=50"
-            else "mushaf=${ed.id}&words=true&word_fields=${ed.field},line_number,page_number,position,char_type_name,verse_key&per_page=50"
+            else "mushaf=${ed.id}&words=true&word_fields=text_indopak,line_number,page_number,position,char_type_name,verse_key&per_page=50"
             fetchVerses("/verses/by_page/$n?$q").also { f.writeText(it) }
         }
         val verses = JSONObject(body).getJSONArray("verses")
@@ -95,8 +95,8 @@ object MushafRepo {
                 val end = type == "end"
                 val text = when {
                     ed == Mushaf.MADANI -> w.optString("code_v1")
-                    ed == Mushaf.INDOPAK -> if (end) digits(vk.substringAfter(':').toIntOrNull() ?: 0) else w.optString("text_indopak")
-                    else -> w.optString(ed.field).ifBlank { w.optString("text") }
+                    end -> digits(vk.substringAfter(':').toIntOrNull() ?: 0)
+                    else -> w.optString("text_indopak").ifBlank { w.optString("text") }
                 }
                 if (text.isBlank()) continue
                 val line = w.optInt("line_number", 0)

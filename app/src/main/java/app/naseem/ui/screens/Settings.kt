@@ -264,6 +264,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 Body("Prayer times are a calculation, not a ruling. Check them against your local authority.", muted = true, size = 12)
             }
             if (page == "about") Section("Credits") {
+                Body("Built with love by Mir Midhat ul Ahad.", size = 14)
                 Body("Player, wavy seek bar and app chrome: LastWave by Clash Projects (GPL-3.0).", size = 13)
                 Body("Liquid glass shader: liquid by FletchMcKee (Apache-2.0).", size = 13)
                 Body("Quran text, translations, tafsir, word-by-word, search, recitations and timings: Quran.com and alquran.cloud.", size = 13)

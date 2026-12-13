@@ -62,6 +62,7 @@ import app.naseem.ui.shell.collapsedNavPill
 import app.naseem.ui.shell.collapsingNavBar
 import app.naseem.ui.shell.rememberChromeCollapseState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.CompositionLocalProvider
@@ -132,7 +133,7 @@ fun Root(vm: AppVm = viewModel()) {
         val reserve = navBlock + navInset + if (player.active) 76.dp else 0.dp
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
-            Box(Modifier.fillMaxSize().liquefiable(liquidState).background(p.bg).nestedScroll(collapse.connection)) {
+            Box(Modifier.fillMaxSize().imePadding().liquefiable(liquidState).background(p.bg).nestedScroll(collapse.connection)) {
                 CompositionLocalProvider(LocalBottomInset provides reserve) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {

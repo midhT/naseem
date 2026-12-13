@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.naseem.AppVm
+import androidx.compose.foundation.layout.heightIn
 import app.naseem.data.Ayah
 import app.naseem.ui.NaseemSwitch
 import app.naseem.data.Bookmarks
@@ -175,9 +176,10 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
     if (showTr) TranslationPicker(repo, s.quranTranslationId, { o -> vm.edit { it[Keys.QURAN_TRANSLATION_ID] = o.id } }) { showTr = false }
     if (showMulti) TranslationsPicker(repo) { showMulti = false }
     var font by remember { mutableFloatStateOf(s.quranFont.toFloat()) }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(18.dp),
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(max = 620.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Reading settings", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -197,13 +199,13 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
                 Text("Show translation", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Switch(checked = s.quranTr, onCheckedChange = { v -> vm.edit { it[Keys.QURAN_TR] = v } })
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Translation", color = p.text, fontWeight = FontWeight.Bold)
-                    Body(trName, muted = true, size = 12)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Translation", color = p.text, fontWeight = FontWeight.Bold)
+                Body(trName, muted = true, size = 12)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Change", false) { showTr = true }
+                    Chip("More translations", false) { showMulti = true }
                 }
-                Chip("Change", false) { showTr = true }
-                Chip("More translations", false) { showMulti = true }
             }
             run {
                 val sctx = LocalContext.current
@@ -213,9 +215,13 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
                         Text("Tajweed colours", color = p.text, fontWeight = FontWeight.Bold)
                         Body("Colour the recitation rules in verse-by-verse mode", muted = true, size = 12)
                     }
-                    NaseemSwitch(s.glassUi, tj) { v -> tj = v; MushafPrefs.setTajweed(sctx, v) }
+                    Switch(checked = tj, onCheckedChange = { v -> tj = v; MushafPrefs.setTajweed(sctx, v) })
                 }
-                if (tj) TajweedLegend(p.dark, p.text)
+                var key by remember { mutableStateOf(false) }
+                if (tj) {
+                    Chip(if (key) "Hide colour key" else "Show colour key", key) { key = !key }
+                    if (key) TajweedLegend(p.dark, p.text)
+                }
             }
             if (!reading) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -242,18 +248,18 @@ private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWord
                 glosses.forEach { w ->
                     val on = playing && w.pos == curWord
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(w.arabic, color = if (on) p.accent else p.text, fontSize = fontSp.sp, fontFamily = FontFamily.Serif, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                        Text(w.arabic, color = if (on) p.accent else p.text, fontSize = fontSp.sp, fontFamily = FontFamily.Serif, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.playingTint(on))
                         Text(w.gloss, color = if (on) p.accent else p.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 96.dp))
                     }
                 }
             }
         }
     } else if (playing && recWords != null && recWords.isNotEmpty()) {
-        ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth())
+        ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth(), TextAlign.Right)
     } else if (tajweed != null) {
-        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
+        Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
     } else {
-        Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
+        Text(a.arabic, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
     }
 }
 
@@ -414,4 +420,12 @@ private fun TrCard(tag: String, text: String, size: Int) {
         Text(tag, color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.5f).sp)
     }
+}
+
+/** The verse or word being recited gets a soft tinted background, so it stands out even when the accent colour is the same as the text colour. */
+@Composable
+private fun Modifier.playingTint(on: Boolean): Modifier {
+    if (!on) return this
+    val p = LocalPalette.current
+    return this.clip(RoundedCornerShape(8.dp)).background(p.accent.copy(alpha = if (p.dark) 0.2f else 0.14f))
 }

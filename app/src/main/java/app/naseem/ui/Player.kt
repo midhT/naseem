@@ -102,7 +102,7 @@ fun ReciteText(arabic: String, words: List<Pair<Int, String>>?, current: Int, ba
     val text = if (words.isNullOrEmpty() || current <= 0) androidx.compose.ui.text.AnnotatedString(arabic) else buildAnnotatedString {
         words.forEachIndexed { i, (pos, w) ->
             if (i > 0) append(" ")
-            if (pos == current) withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append(w) } else append(w)
+            if (pos == current) withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold, background = accent.copy(alpha = 0.25f))) { append(w) } else append(w)
         }
     }
     Text(text, modifier = modifier, color = base, fontSize = fontSize.sp, lineHeight = (fontSize * 1.85f).sp, fontFamily = FontFamily.Serif, textAlign = align, style = TextStyle(textDirection = TextDirection.Rtl))

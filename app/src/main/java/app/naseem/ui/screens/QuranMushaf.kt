@@ -187,7 +187,7 @@ private fun PagerScreen(
             }
             HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
                 MushafPageView(
-                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z.coerceIn(0.6f, 3f); MushafPrefs.setZoom(ctx, zoom) },
+                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
                     onSelect = { v -> selected = if (selected == v) null else v },
                     onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
@@ -258,7 +258,7 @@ private fun MushafSettings(ed: Mushaf, zoom: Float, onZoom: (Float) -> Unit, onE
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Zoom ${(zoom * 100).toInt()}%", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Chip("−", false) { onZoom(((zoom - 0.1f) * 10).toInt() / 10f) }
+                Chip("−", false) { onZoom(max(1f, ((zoom - 0.1f) * 10).toInt() / 10f)) }
                 Chip("+", false) { onZoom(((zoom + 0.1f) * 10).toInt() / 10f) }
                 Chip("Reset", false) { onZoom(1f) }
             }
@@ -333,7 +333,7 @@ private fun MushafPageView(
                         val ev = awaitPointerEvent()
                         if (ev.changes.size > 1) {
                             if (z == 0f) z = zoomNow
-                            z = (z * ev.calculateZoom()).coerceIn(0.6f, 3f)
+                            z = (z * ev.calculateZoom()).coerceIn(1f, 3f)
                             onZoom(z)
                             ev.changes.forEach { it.consume() }
                         }
