@@ -86,6 +86,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import app.naseem.AppVm
+import app.naseem.core.Place
+import app.naseem.location.Locator
 import app.naseem.data.Keys
 import app.naseem.data.UserSettings
 import java.io.File
