@@ -208,6 +208,16 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
                 }
             }
             run {
+                val mctx = LocalContext.current
+                var ed by remember { mutableStateOf(MushafPrefs.edition(mctx)) }
+                Text("Mushaf script", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Madani", !ed.indopak) { ed = Mushaf.MADANI; MushafPrefs.setEdition(mctx, ed) }
+                    Chip("Indo-Pak", ed.indopak) { if (!ed.indopak) { ed = Mushaf.INDOPAK; MushafPrefs.setEdition(mctx, ed) } }
+                }
+                Body("Used in verse-by-verse and Mushaf page views. Indo-Pak shows plain text (no tajweed colours or word-by-word).", muted = true, size = 12)
+            }
+            run {
                 val sctx = LocalContext.current
                 var tj by remember { mutableStateOf(MushafPrefs.tajweed(sctx)) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -240,8 +250,10 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
 /** One ayah's Arabic. Word-by-word cells (Arabic over English) when [glosses] are loaded, otherwise plain text; the word being recited is lit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null) {
+private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null, indo: String? = null) {
     val p = LocalPalette.current
+    val ictx = LocalContext.current
+    val indoFont = remember { try { FontFamily(android.graphics.Typeface.createFromAsset(ictx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
     if (glosses != null && glosses.isNotEmpty()) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -254,6 +266,8 @@ private fun AyahArabic(a: Ayah, playing: Boolean, glosses: List<QWord>?, recWord
                 }
             }
         }
+    } else if (indo != null) {
+        Text(indo, color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 2.1f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = indoFont, modifier = Modifier.fillMaxWidth().playingTint(playing))
     } else if (playing && recWords != null && recWords.isNotEmpty()) {
         ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth(), TextAlign.Right)
     } else if (tajweed != null) {
@@ -292,6 +306,11 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
     var extras by remember { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
     val tjOn = remember(trTick) { MushafPrefs.tajweed(rctx) }
     var tjMap by remember { mutableStateOf<Map<Int, String>?>(null) }
+    val indoOn = remember(trTick) { MushafPrefs.edition(rctx).indopak }
+    var indoMap by remember { mutableStateOf<Map<Int, String>?>(null) }
+    LaunchedEffect(surah.number, indoOn) {
+        indoMap = if (!indoOn) null else try { MushafRepo.indopak(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
     LaunchedEffect(surah.number, tjOn) {
         tjMap = if (!tjOn) null else try { MushafRepo.tajweed(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
@@ -401,7 +420,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
                             QIconButton(QI.NOTE, "Tafsir", tint = p.muted, size = 36.dp) { onTafsir(surah.number, a.number) }
                             QIconButton(QI.SHARE, "Share", tint = p.muted, size = 36.dp) { shareFor = a }
                         }
-                        AyahArabic(a, playing, if (s.quranWbw) glossMap?.get(a.number) else null, recWords, player.word, s.quranFont, tjMap?.get(a.number))
+                        AyahArabic(a, playing, if (s.quranWbw) glossMap?.get(a.number) else null, recWords, player.word, s.quranFont, tjMap?.get(a.number), indoMap?.get(a.number))
                         if (s.quranTr) TrCard("R${s.quranTranslationId}", trMap?.get(a.number) ?: a.translation, 15)
                         if (s.quranTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, (15 * QuranTranslations.size(rctx)).toInt()) } }
                     }

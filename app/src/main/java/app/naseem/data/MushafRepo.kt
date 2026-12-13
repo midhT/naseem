@@ -40,6 +40,9 @@ object MushafPrefs {
     /** The reader's main switch: verse by verse, or Mushaf pages (the original's "Verse by verse | Mushaf page"). */
     fun pageMode(ctx: Context): Boolean = p(ctx).getBoolean("pagemode", true)
     fun setPageMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("pagemode", on).apply() }
+    /** Page view layout: false = printed lines, true = each ayah on its own line(s). */
+    fun ayahMode(ctx: Context): Boolean = p(ctx).getBoolean("ayahmode", false)
+    fun setAyahMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("ayahmode", on).apply() }
     fun tajweed(ctx: Context): Boolean = p(ctx).getBoolean("tajweed", false)
     fun setTajweed(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("tajweed", on).apply() }
     fun zoom(ctx: Context): Float = p(ctx).getFloat("zoom", 1f).coerceIn(1f, 3f)
@@ -112,6 +115,32 @@ object MushafRepo {
         val n = runCatching { JSONObject(Http.get("$API/verses/by_key/$surah:$ayah?mushaf=${ed.id}&fields=page_number")).getJSONObject("verse").getInt("page_number") }.getOrNull()
         if (n != null) f.writeText(n.toString())
         n
+    }
+
+    /** Indo-Pak script text for a whole surah: ayah number -> text_indopak (Quran.com v4), cached. */
+    suspend fun indopak(ctx: Context, surah: Int): Map<Int, String> = withContext(Dispatchers.IO) {
+        val f = File(dir(ctx), "indopakv_$surah.json")
+        val body = if (f.exists() && f.length() > 0) f.readText() else {
+            val all = org.json.JSONArray()
+            var pg = 1
+            while (pg < 20) {
+                val o = JSONObject(fetchVerses("/verses/by_chapter/$surah?fields=text_indopak&words=false&per_page=50&page=$pg"))
+                val v = o.getJSONArray("verses")
+                for (i in 0 until v.length()) all.put(v.getJSONObject(i))
+                val next = o.optJSONObject("pagination")?.let { if (it.isNull("next_page")) 0 else it.optInt("next_page", 0) } ?: 0
+                if (next <= pg) break
+                pg = next
+            }
+            JSONObject().put("verses", all).toString().also { f.writeText(it) }
+        }
+        val arr = JSONObject(body).getJSONArray("verses")
+        val out = HashMap<Int, String>()
+        for (i in 0 until arr.length()) {
+            val v = arr.getJSONObject(i)
+            val t = v.optString("text_indopak")
+            if (t.isNotBlank()) out[v.optInt("verse_number", i + 1)] = t
+        }
+        out
     }
 
     suspend fun tajweed(ctx: Context, surah: Int): Map<Int, String> = withContext(Dispatchers.IO) {

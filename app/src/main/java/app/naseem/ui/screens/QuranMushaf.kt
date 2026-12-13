@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
@@ -129,6 +131,7 @@ private fun PagerScreen(
     var memorise by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var share by remember { mutableStateOf<Triple<Int, Int, Pair<String, String?>>?>(null) }
     var zoom by remember { mutableFloatStateOf(MushafPrefs.zoom(ctx)) }
+    var ayahMode by remember { mutableStateOf(MushafPrefs.ayahMode(ctx)) }
     val page = pager.currentPage + 1
     val head = firstVerse[page]
     val headSurah = head?.let { surahs.getOrNull(it.first - 1) }
@@ -154,7 +157,7 @@ private fun PagerScreen(
         }
     }
 
-    if (settings) MushafSettings(ed, zoom, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) }, onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) }) { settings = false }
+    if (settings) MushafSettings(ed, zoom, ayahMode, onAyahMode = { v -> ayahMode = v; MushafPrefs.setAyahMode(ctx, v) }, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) }, onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) }) { settings = false }
     memorise?.let { (sn, an) -> AddToMemorySheet(vm, sn, an, surahs.getOrNull(sn - 1)?.ayahs ?: an) { memorise = null } }
     share?.let { (sn, an, t) -> ShareCardDialog(surahs.getOrNull(sn - 1)?.english ?: "Surah $sn", sn, an, t.first, t.second) { share = null } }
 
@@ -187,7 +190,7 @@ private fun PagerScreen(
             }
             HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
                 MushafPageView(
-                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
+                    vm, ed, idx + 1, zoom, ayahMode, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
                     onSelect = { v -> selected = if (selected == v) null else v },
                     onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
@@ -244,11 +247,16 @@ private fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MushafSettings(ed: Mushaf, zoom: Float, onZoom: (Float) -> Unit, onEdition: (Mushaf) -> Unit, onDismiss: () -> Unit) {
+private fun MushafSettings(ed: Mushaf, zoom: Float, ayahMode: Boolean, onAyahMode: (Boolean) -> Unit, onZoom: (Float) -> Unit, onEdition: (Mushaf) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Page view", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Layout", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Printed lines", !ayahMode) { onAyahMode(false) }
+                Chip("Ayah per line", ayahMode) { onAyahMode(true) }
+            }
             Text("Script", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Mushaf.entries.forEach { m ->
                 Text(
@@ -270,9 +278,10 @@ private fun MushafSettings(ed: Mushaf, zoom: Float, onZoom: (Float) -> Unit, onE
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MushafPageView(
-    vm: AppVm, ed: Mushaf, n: Int, zoom: Float, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
+    vm: AppVm, ed: Mushaf, n: Int, zoom: Float, ayahMode: Boolean, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
     onFirst: (Int, Int) -> Unit, onSelect: (Pair<Int, Int>?) -> Unit, onStep: (Int) -> Unit, nameOf: (Int) -> String,
 ) {
     val p = LocalPalette.current
@@ -355,6 +364,29 @@ private fun MushafPageView(
         val fs = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
         val fsSp = with(density) { fs.toSp() }
 
+        val word: @Composable (MWord) -> Unit = { w ->
+            val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
+            val active = w.verse == vk && !w.end && w.pos == player.word
+            val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
+            Text(
+                w.text,
+                color = if (w.end) gold else p.text,
+                style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
+                softWrap = false,
+                modifier = Modifier
+                    .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
+                    .clickable { onSelect(w.surah to w.ayah) },
+            )
+        }
+        // "Ayah per line": the same words, regrouped so every ayah starts on its own line and wraps within itself
+        val rows: List<List<MWord>> = if (!ayahMode) pg.lines else buildList {
+            var cur = ArrayList<MWord>()
+            for (w in pg.lines.flatten()) {
+                if (cur.isNotEmpty() && cur.last().verse != w.verse) { add(cur); cur = ArrayList() }
+                cur.add(w)
+            }
+            if (cur.isNotEmpty()) add(cur)
+        }
         Column(
             Modifier.fillMaxSize().horizontalScroll(hScroll).verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current),
         ) {
@@ -365,7 +397,7 @@ private fun MushafPageView(
                     Text(if (pg.juz > 0) "Juz ${pg.juz}" else "", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(nameOf(surahName), color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                pg.lines.forEachIndexed { i, line ->
+                rows.forEachIndexed { i, line ->
                     val w0 = line.first()
                     if (w0.ayah == 1 && w0.pos == 1) {
                         // surah banner, then the bismillah where the surah has one of its own
@@ -387,29 +419,21 @@ private fun MushafPageView(
                             )
                         }
                     }
-                    val short = narrow || natural.getOrElse(i) { widest } < widest * 0.86f
+                    val short = !ayahMode && (narrow || natural.getOrElse(i) { widest } < widest * 0.86f)
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Row(
+                        if (ayahMode) {
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(with(density) { (fs * 0.28f).toDp() }),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                            ) { line.forEach { w -> word(w) } }
+                        } else Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = if (short) Arrangement.spacedBy(with(density) { (fs * 0.28f).toDp() }, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            line.forEach { w ->
-                                val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
-                                val active = w.verse == vk && !w.end && w.pos == player.word
-                                val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
-                                Text(
-                                    w.text,
-                                    color = if (w.end) gold else p.text,
-                                    style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
-                                    softWrap = false,
-                                    modifier = Modifier
-                                        .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
-                                        .clickable { onSelect(w.surah to w.ayah) },
-                                )
-                            }
-                        }
+                        ) { line.forEach { w -> word(w) } }
                     }
+                    if (ayahMode) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
                 }
                 Text("$n", color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             }
