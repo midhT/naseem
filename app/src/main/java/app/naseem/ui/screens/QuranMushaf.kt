@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -185,7 +187,7 @@ private fun PagerScreen(
             }
             HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
                 MushafPageView(
-                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z; MushafPrefs.setZoom(ctx, z) },
+                    vm, ed, idx + 1, zoom, selected, onZoom = { z -> zoom = z.coerceIn(0.6f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
                     onSelect = { v -> selected = if (selected == v) null else v },
                     onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
@@ -270,7 +272,7 @@ private fun MushafSettings(ed: Mushaf, zoom: Float, onZoom: (Float) -> Unit, onE
 
 @Composable
 private fun MushafPageView(
-    vm: AppVm, ed: Mushaf, n: Int, zoomIn: Float, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
+    vm: AppVm, ed: Mushaf, n: Int, zoom: Float, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
     onFirst: (Int, Int) -> Unit, onSelect: (Pair<Int, Int>?) -> Unit, onStep: (Int) -> Unit, nameOf: (Int) -> String,
 ) {
     val p = LocalPalette.current
@@ -313,36 +315,35 @@ private fun MushafPageView(
         return
     }
 
-    var zoom by remember { mutableFloatStateOf(zoomIn) }
-    var tx by remember { mutableFloatStateOf(0f) }
-    var ty by remember { mutableFloatStateOf(0f) }
+    val zoomNow by androidx.compose.runtime.rememberUpdatedState(zoom)
+    val hScroll = rememberScrollState()
     val vk = if (player.active) "${player.surah}:${player.current}" else ""
     val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
     val indo = ed.indopak
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onTap = { onSelect(null) }, onDoubleTap = { zoom = 1f; tx = 0f; ty = 0f; onZoom(1f) }) }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onSelect(null) }, onDoubleTap = { onZoom(1f) }) }
             .pointerInput(Unit) {
+                // two fingers resize the page (the text is refitted, as in the original); one finger scrolls
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    var z = 0f
                     do {
                         val ev = awaitPointerEvent()
                         if (ev.changes.size > 1) {
-                            zoom = (zoom * ev.calculateZoom()).coerceIn(0.6f, 3f)
-                            val pan = ev.calculatePan(); tx += pan.x; ty += pan.y
-                            ev.changes.forEach { it.consume() }
-                        } else if (zoom > 1.02f) {
-                            val pan = ev.calculatePan(); tx += pan.x; ty += pan.y
+                            if (z == 0f) z = zoomNow
+                            z = (z * ev.calculateZoom()).coerceIn(0.6f, 3f)
+                            onZoom(z)
                             ev.changes.forEach { it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
-                    onZoom(zoom)
                 }
             },
     ) {
+        val boxW = maxWidth
         val narrow = ed == Mushaf.MADANI && n <= 2
-        val availPx = with(density) { (maxWidth - 32.dp - 24.dp).toPx() } * (if (narrow) 0.8f else 1f)
+        val availPx = with(density) { (boxW * zoom - 32.dp - 24.dp).toPx() } * (if (narrow) 0.8f else 1f)
         val gapPx = 0.28f * 40f
         val indoPaint = remember { Paint().also { it.typeface = indoFace; it.textSize = 40f } }
         fun nat(line: List<MWord>): Float = line.sumOf { w ->
@@ -353,9 +354,9 @@ private fun MushafPageView(
         val fs = max(8f, min(if (indo) 64f else 56f, 40f * availPx / widest))
 
         Column(
-            Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = tx; translationY = ty }
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalBottomInset.current),
+            Modifier.fillMaxSize().horizontalScroll(hScroll).verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current),
         ) {
+          Column(Modifier.width(boxW * zoom).padding(horizontal = 16.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 14.dp)) {
                 val surahName = pg.lines.lastOrNull()?.lastOrNull()?.surah ?: 0
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
@@ -414,6 +415,7 @@ private fun MushafPageView(
                 NavBtn("Previous page", n > 1, Modifier.weight(1f)) { onStep(-1) }
                 NavBtn("Next page", n < ed.pages, Modifier.weight(1f)) { onStep(1) }
             }
+          }
         }
     }
 }
