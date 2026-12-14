@@ -47,6 +47,7 @@ import app.naseem.data.Mushaf
 import app.naseem.data.MushafPrefs
 import app.naseem.data.QuranRepo
 import app.naseem.data.QuranTranslations
+import app.naseem.data.TranslationsPicker
 import app.naseem.data.Reciters
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
