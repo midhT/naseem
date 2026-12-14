@@ -179,7 +179,7 @@ internal fun ReaderSettings(vm: AppVm, s: UserSettings, repo: QuranRepo, reading
 @Composable
 private fun AyahArabic(
     a: Ayah, playing: Boolean, words: List<QWord>?, recWords: List<Pair<Int, String>>?, curWord: Int, fontSp: Int, tajweed: String? = null,
-    indo: Boolean = false, below: String = "off", hold: String = "tr", onWord: (Int) -> Unit = {},
+    indo: Boolean = false, below: String = "off", hold: String = "tr", tapPos: Int = 0, onWord: (Int) -> Unit = {},
 ) {
     val p = LocalPalette.current
     val ictx = LocalContext.current
@@ -187,7 +187,7 @@ private fun AyahArabic(
     if (tajweed != null && !indo) {
         Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
     } else if (words != null && words.isNotEmpty()) {
-        WordFlow(words, playing, curWord, fontSp, below, hold, indo, indoFont, onWord)
+        WordFlow(words, playing, curWord, tapPos, fontSp, below, hold, indo, indoFont, onWord)
     } else if (playing && recWords != null && recWords.isNotEmpty()) {
         ReciteText(a.arabic, recWords, curWord, p.text, p.accent, fontSp, Modifier.fillMaxWidth(), TextAlign.Right)
     } else {
@@ -197,21 +197,22 @@ private fun AyahArabic(
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun WordFlow(words: List<QWord>, playing: Boolean, curWord: Int, fontSp: Int, below: String, hold: String, indo: Boolean, indoFont: FontFamily, onWord: (Int) -> Unit) {
+private fun WordFlow(words: List<QWord>, playing: Boolean, curWord: Int, tapPos: Int, fontSp: Int, below: String, hold: String, indo: Boolean, indoFont: FontFamily, onWord: (Int) -> Unit) {
     val p = LocalPalette.current
     var tip by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             words.forEach { w ->
                 val on = playing && w.pos == curWord
+                val tapped = tapPos == w.pos
                 Box {
                     Column(
                         Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = { onWord(w.pos) }, onLongClick = { tip = w.pos })
-                            .background(if (on) p.accent.copy(alpha = if (p.dark) 0.28f else 0.2f) else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 3.dp),
+                            .background(if (tapped) WordTapColor.copy(alpha = 0.30f) else if (on) p.accent.copy(alpha = if (p.dark) 0.28f else 0.2f) else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            if (indo && w.indo.isNotBlank()) w.indo else w.arabic, color = if (on) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * (if (indo) 2.0f else 1.7f)).sp,
+                            if (indo && w.indo.isNotBlank()) w.indo else w.arabic, color = if (tapped) WordTapColor else if (on) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * (if (indo) 2.0f else 1.7f)).sp,
                             fontFamily = if (indo) indoFont else FontFamily.Serif, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         )
                         val sub = when (below) { "tr" -> w.gloss; "tl" -> w.translit; else -> "" }
@@ -367,7 +368,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
                             QIconButton(QI.NOTE, "Tafsir", tint = p.muted, size = 36.dp) { onTafsir(surah.number, a.number) }
                             QIconButton(QI.SHARE, "Share", tint = p.muted, size = 36.dp) { shareFor = a }
                         }
-                        AyahArabic(a, playing, glossMap?.get(a.number), recWords, player.word, s.quranFont, tjMap?.get(a.number), indoOn, below, hold) { pos -> player.playWord(surah.number, a.number, pos, reciter) }
+                        AyahArabic(a, playing, glossMap?.get(a.number), recWords, player.word, s.quranFont, tjMap?.get(a.number), indoOn, below, hold, if (player.tapSurah == surah.number && player.tapAyah == a.number) player.tapPos else 0) { pos -> player.playWord(rctx, surah.number, a.number, pos, reciter, glossMap?.get(a.number)?.firstOrNull { it.pos == pos }?.audio) }
                         val trSize = (15 * QuranTranslations.size(rctx)).toInt()
                         if (s.quranTr) TrCard("R${s.quranTranslationId}", trMap?.get(a.number) ?: a.translation, trSize, trLayout)
                         if (s.quranTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, trSize, trLayout) } }

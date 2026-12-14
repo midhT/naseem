@@ -11,7 +11,7 @@ data class Surah(val number: Int, val arabic: String, val english: String, val m
 data class PageAyah(val surah: Int, val surahEnglish: String, val surahArabic: String, val number: Int, val arabic: String, val translation: String, val juz: Int = 0)
 
 /** One word of an ayah with its English gloss (Quran.com word-by-word). [pos] matches the recitation timings. */
-data class QWord(val pos: Int, val arabic: String, val gloss: String, val translit: String = "", val indo: String = "")
+data class QWord(val pos: Int, val arabic: String, val gloss: String, val translit: String = "", val indo: String = "", val audio: String = "")
 
 data class Ayah(val number: Int, val arabic: String, val translation: String)
 
@@ -94,7 +94,7 @@ class QuranRepo(private val ctx: Context) {
             for (j in 0 until ws.length()) {
                 val w = ws.getJSONObject(j)
                 if (w.optString("char_type_name") != "word") continue
-                list += QWord(w.optInt("position"), w.optString("text_uthmani"), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty(), w.optString("text_indopak"))
+                list += QWord(w.optInt("position"), w.optString("text_uthmani"), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty(), w.optString("text_indopak"), w.optString("audio_url"))
             }
             out[ayah] = list
         }

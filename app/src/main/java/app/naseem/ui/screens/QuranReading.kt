@@ -219,9 +219,11 @@ internal fun ReadingFlow(
                                     hiAyah = if (playingHere && player.current in first..last) player.current else 0,
                                     hiWord = if (playingHere && player.current in first..last) player.word else 0,
                                     selAyah = selected?.takeIf { it in first..last } ?: 0,
+                                    tapAyah = if (player.tapSurah == surah.number && player.tapAyah in first..last) player.tapAyah else 0,
+                                    tapPos = player.tapPos,
                                 ) { a, pos ->
                                     selected = a
-                                    player.playWord(surah.number, a, pos, reciter)
+                                    player.playWord(ctx, surah.number, a, pos, reciter, words?.get(a)?.firstOrNull { it.pos == pos }?.audio)
                                 }
                             } else {
                                 TranslationChunk(chunk, trMap, trLayout, (s.quranFont * 0.62f).toInt().coerceAtLeast(14), selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
@@ -271,11 +273,11 @@ internal fun ReadingFlow(
 @Composable
 private fun ArabicChunk(
     chunk: List<Ayah>, words: Map<Int, List<QWord>>?, indo: Boolean, indoFont: FontFamily, fontSp: Int, hold: String,
-    hiAyah: Int, hiWord: Int, selAyah: Int, onWord: (Int, Int) -> Unit,
+    hiAyah: Int, hiWord: Int, selAyah: Int, tapAyah: Int, tapPos: Int, onWord: (Int, Int) -> Unit,
 ) {
     val p = LocalPalette.current
     val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
-    val built = remember(chunk, words, indo, hiAyah, hiWord, selAyah, p.accent, p.text, gold) {
+    val built = remember(chunk, words, indo, hiAyah, hiWord, selAyah, tapAyah, tapPos, p.accent, p.text, gold) {
         val spans = ArrayList<WSpan>()
         val text = buildAnnotatedString {
             chunk.forEach { a ->
@@ -286,7 +288,8 @@ private fun ArabicChunk(
                         ws.forEach { w ->
                             val start = length
                             val t = if (indo && w.indo.isNotBlank()) w.indo else w.arabic
-                            if (a.number == hiAyah && w.pos == hiWord) withStyle(SpanStyle(color = p.accent, background = p.accent.copy(alpha = 0.32f), fontWeight = FontWeight.Bold)) { append(t) } else append(t)
+                            if (a.number == tapAyah && w.pos == tapPos) withStyle(SpanStyle(color = WordTapColor, background = WordTapColor.copy(alpha = 0.32f), fontWeight = FontWeight.Bold)) { append(t) }
+                            else if (a.number == hiAyah && w.pos == hiWord) withStyle(SpanStyle(color = p.accent, background = p.accent.copy(alpha = 0.32f), fontWeight = FontWeight.Bold)) { append(t) } else append(t)
                             spans += WSpan(a.number, w.pos, start, length)
                             append(" ")
                         }

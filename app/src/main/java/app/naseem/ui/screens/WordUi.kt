@@ -20,6 +20,9 @@ import androidx.compose.ui.window.PopupPositionProvider
 import app.naseem.ui.LocalPalette
 import kotlinx.coroutines.delay
 
+/** The colour of the word whose own clip is playing (the recitation highlight uses the accent). */
+val WordTapColor = androidx.compose.ui.graphics.Color(0xFF3B9EE0)
+
 /** What a held word shows: its translation ("tr") or transliteration ("tl"), falling back to the other if one is missing. */
 fun wordTipText(hold: String, gloss: String, translit: String): String =
     (if (hold == "tl") translit.ifBlank { gloss } else gloss.ifBlank { translit })

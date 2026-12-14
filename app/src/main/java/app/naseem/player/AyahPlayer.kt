@@ -1,5 +1,6 @@
 package app.naseem.player
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Handler
@@ -17,6 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Plays one surah as a single continuous recording from Quran.com, with the verse and word timings that come with it (the same source the
@@ -75,7 +80,13 @@ class AyahPlayer {
     private var pendingStart = false
     private val seekGuard = Runnable { seeking = false }
     private var wordMp: MediaPlayer? = null
-    private val wordStop = Runnable { try { wordMp?.pause() } catch (_: Exception) {} }
+    private val wordStop = Runnable { try { wordMp?.pause() } catch (_: Exception) {}; clearTap() }
+    /** The word last tapped (while its clip is sounding); the screens light it in a colour apart from the recitation highlight. */
+    var tapSurah by mutableIntStateOf(0)
+    var tapAyah by mutableIntStateOf(0)
+    var tapPos by mutableIntStateOf(0)
+    private var tapToken = 0
+    private fun clearTap() { tapSurah = 0; tapAyah = 0; tapPos = 0 }
     private val tick = object : Runnable {
         override fun run() {
             val m = mp
@@ -107,7 +118,7 @@ class AyahPlayer {
     /** Starts [surah] at [ayah]. [total] is the surah's ayah count. */
     fun play(surah: Int, surahName: String, ayah: Int, total: Int, reciter: Reciter) {
         stopAudio()
-        releaseWord()
+        releaseWord(); clearTap()
         this.surah = surah; this.surahName = surahName; this.total = total; this.reciter = reciter
         error = null
         current = ayah.coerceIn(1, total.coerceAtLeast(1)); word = 0; loading = true; paused = false; positionMs = 0; durationMs = 0
@@ -177,30 +188,69 @@ class AyahPlayer {
     }
 
     /**
-     * Plays one word on its own: the same reciter's surah recording, from the word's start to its end (the timings that also drive the highlight).
-     * The surah recitation is paused while the word is heard. Does nothing if the reciter has no word timings.
+     * Plays one word on its own, like Quran.com: each word has its own tiny clip ([audioPath] is the word's `audio_url`, e.g. `wbw/001_001_001.mp3`,
+     * or the same name built from surah/ayah/position) on https://audio.qurancdn.com/. Clips are cached on the device, so a repeat is instant.
+     * If the clip cannot be fetched it falls back to the reciter's own surah recording cut at the word's timings. The surah recitation pauses meanwhile.
      */
-    fun playWord(surah: Int, ayah: Int, pos: Int, reciter: Reciter) {
+    fun playWord(ctx: Context, surah: Int, ayah: Int, pos: Int, reciter: Reciter, audioPath: String? = null) {
+        val rel = audioPath?.takeIf { it.isNotBlank() } ?: "wbw/%03d_%03d_%03d.mp3".format(surah, ayah, pos)
+        val token = ++tapToken
+        tapSurah = surah; tapAyah = ayah; tapPos = pos
         scope.launch {
-            val r = try { Reciters.recitation(reciter.id, surah) } catch (e: Exception) { null } ?: return@launch
-            val seg = r.verses.firstOrNull { it.ayah == ayah }?.segment(pos) ?: return@launch
             if (playing) toggle()
             releaseWord()
+            val file = withContext(Dispatchers.IO) { wordClip(ctx.applicationContext, rel) }
+            if (token != tapToken) return@launch          // a newer tap took over while this one was downloading
+            if (file == null) { playWordFromRecitation(surah, ayah, pos, reciter, token); return@launch }
             val m = MediaPlayer()
             wordMp = m
             try {
                 m.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
-                m.setDataSource(r.audioUrl)
-                m.setOnPreparedListener { it.seekTo(seg[1].toLong(), MediaPlayer.SEEK_CLOSEST) }
-                m.setOnSeekCompleteListener {
-                    it.start()
-                    handler.removeCallbacks(wordStop)
-                    handler.postDelayed(wordStop, (seg[2] - seg[1]).toLong().coerceIn(200L, 5000L))
-                }
-                m.setOnErrorListener { _, _, _ -> true }
+                m.setDataSource(file.path)
+                m.setOnPreparedListener { it.start() }
+                m.setOnCompletionListener { if (token == tapToken) clearTap() }
+                m.setOnErrorListener { _, _, _ -> if (token == tapToken) clearTap(); true }
                 m.prepareAsync()
-            } catch (_: Exception) { releaseWord() }
+            } catch (_: Exception) { releaseWord(); if (token == tapToken) clearTap() }
         }
+    }
+
+    /** The cached clip for [rel], downloading it first if needed; null when it cannot be had. */
+    private fun wordClip(ctx: Context, rel: String): File? {
+        val dir = File(ctx.filesDir, "wbw").apply { mkdirs() }
+        val f = File(dir, rel.substringAfterLast('/'))
+        if (f.exists() && f.length() > 0) return f
+        return try {
+            val url = if (rel.startsWith("http")) rel else "https://audio.qurancdn.com/" + rel.trimStart('/')
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 8000
+            if (c.responseCode != 200) return null
+            val tmp = File(dir, f.name + ".part")
+            c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+            if (tmp.length() > 0 && tmp.renameTo(f)) f else null
+        } catch (_: Exception) { null }
+    }
+
+    /** Fallback: the selected reciter's surah recording, from the word's start to its end. */
+    private suspend fun playWordFromRecitation(surah: Int, ayah: Int, pos: Int, reciter: Reciter, token: Int) {
+        val r = try { Reciters.recitation(reciter.id, surah) } catch (e: Exception) { null }
+        val seg = r?.verses?.firstOrNull { it.ayah == ayah }?.segment(pos)
+        if (r == null || seg == null || token != tapToken) { if (token == tapToken) clearTap(); return }
+        releaseWord()
+        val m = MediaPlayer()
+        wordMp = m
+        try {
+            m.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
+            m.setDataSource(r.audioUrl)
+            m.setOnPreparedListener { it.seekTo(seg[1].toLong(), MediaPlayer.SEEK_CLOSEST) }
+            m.setOnSeekCompleteListener {
+                it.start()
+                handler.removeCallbacks(wordStop)
+                handler.postDelayed(wordStop, (seg[2] - seg[1]).toLong().coerceIn(200L, 5000L))
+            }
+            m.setOnErrorListener { _, _, _ -> clearTap(); true }
+            m.prepareAsync()
+        } catch (_: Exception) { releaseWord(); clearTap() }
     }
 
     private fun releaseWord() {
@@ -238,7 +288,7 @@ class AyahPlayer {
 
     fun stop(keepError: Boolean = false) {
         handler.removeCallbacks(tick); handler.removeCallbacks(sleepStop)
-        stopAudio(); releaseWord(); rec = null
+        stopAudio(); releaseWord(); clearTap(); rec = null
         seeking = false; pendingStart = false; handler.removeCallbacks(seekGuard)
         Ambient.stopAll()
         if (!keepError) error = null

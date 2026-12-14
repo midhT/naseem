@@ -24,7 +24,7 @@ enum class Mushaf(val key: String, val id: Int, val label: String, val pages: In
 }
 
 /** One word on a printed line. [end] marks the ayah-end sign; [page] is the font page of its glyphs (Madani). */
-data class MWord(val verse: String, val pos: Int, val text: String, val end: Boolean, val page: Int = 0, val gloss: String = "", val translit: String = "") {
+data class MWord(val verse: String, val pos: Int, val text: String, val end: Boolean, val page: Int = 0, val gloss: String = "", val translit: String = "", val audio: String = "") {
     val surah: Int get() = verse.substringBefore(':').toIntOrNull() ?: 0
     val ayah: Int get() = verse.substringAfter(':').toIntOrNull() ?: 0
 }
@@ -118,7 +118,7 @@ object MushafRepo {
                 }
                 if (text.isBlank()) continue
                 val line = w.optInt("line_number", 0)
-                byLine.getOrPut(line) { mutableListOf() } += MWord(vk, w.optInt("position"), text, end, w.optInt("v1_page", n), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty())
+                byLine.getOrPut(line) { mutableListOf() } += MWord(vk, w.optInt("position"), text, end, w.optInt("v1_page", n), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty(), w.optString("audio_url"))
             }
         }
         MPage(n, juz, byLine.values.map { it.toList() })

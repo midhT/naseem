@@ -211,7 +211,7 @@ private fun PagerScreen(
                 MushafPageView(
                     vm, ed, idx + 1, zoom, ayahMode, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
-                    onWord = { w -> player.playWord(w.surah, w.ayah, w.pos, reciter) }, holdTick = holdTick,
+                    onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, holdTick = holdTick,
                     onSelect = { v -> selected = if (selected == v) null else v },
                     onStep = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, ed.pages - 1)) } },
                     nameOf = { sn -> surahs.getOrNull(sn - 1)?.english ?: "" },
@@ -360,6 +360,7 @@ private fun MushafPageView(
         val word: @Composable (MWord) -> Unit = { w ->
             val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
             val active = w.verse == vk && !w.end && w.pos == player.word
+            val tapped = !w.end && player.tapSurah == w.surah && player.tapAyah == w.ayah && player.tapPos == w.pos
             val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
             Box {
             Text(
@@ -368,7 +369,7 @@ private fun MushafPageView(
                 style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
                 softWrap = false,
                 modifier = Modifier
-                    .background(if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
+                    .background(if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
                     .combinedClickable(
                         onClick = { onSelect(w.surah to w.ayah); if (!w.end) onWord(w) },
                         onLongClick = { if (!w.end) tipFor = w },
