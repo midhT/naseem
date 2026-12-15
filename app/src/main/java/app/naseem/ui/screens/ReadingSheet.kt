@@ -76,12 +76,13 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
     val reciters by vm.reciters.collectAsState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableIntStateOf(0) }
-    var tick by remember { mutableIntStateOf(0) }   // forces a re-read of the stored choices
+    var tick by remember { mutableIntStateOf(0) }   // forces a re-read of the choices that are not in MushafPrefs
+    val rev = MushafPrefs.rev.intValue              // any change to MushafPrefs, from any screen
     fun changed() { tick++; onChanged() }
 
-    val ed = remember(tick) { MushafPrefs.edition(ctx) }
-    val tj = remember(tick) { MushafPrefs.tajweed(ctx) }
-    val printed = remember(tick) { MushafPrefs.printed(ctx) }
+    val ed = remember(tick, rev) { MushafPrefs.edition(ctx) }
+    val tj = remember(tick, rev) { MushafPrefs.tajweed(ctx) }
+    val printed = remember(tick, rev) { MushafPrefs.printed(ctx) }
     val level = levelOf(s.quranFont)
     val indoFont = remember { try { FontFamily(Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
 
@@ -147,12 +148,12 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
                         }
                         if (printed) {
                             Text("Page layout", color = p.text, fontWeight = FontWeight.SemiBold)
-                            val ayahMode = remember(tick) { MushafPrefs.ayahMode(ctx) }
+                            val ayahMode = remember(tick, rev) { MushafPrefs.ayahMode(ctx) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Chip("Printed lines", !ayahMode) { MushafPrefs.setAyahMode(ctx, false); changed() }
                                 Chip("Ayah per line", ayahMode) { MushafPrefs.setAyahMode(ctx, true); changed() }
                             }
-                            val zoom = remember(tick) { MushafPrefs.zoom(ctx) }
+                            val zoom = remember(tick, rev) { MushafPrefs.zoom(ctx) }
                             Stepper("Page zoom", ((zoom - 1f) / 0.25f).roundToInt() + 1, max = 9) { v -> MushafPrefs.setZoom(ctx, 1f + (v - 1) * 0.25f); changed() }
                         }
                         Stepper("Font size", level) { v -> vm.edit { it[Keys.QURAN_FONT] = fontOf(v) }; changed() }
@@ -177,10 +178,10 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
                             Text(trName, color = p.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                         Chip("Add more translations", false) { showMulti = true }
-                        val size = remember(tick) { QuranTranslations.size(ctx) }
+                        val size = remember(tick, rev) { QuranTranslations.size(ctx) }
                         Stepper("Font size", ((size - 0.85f) / 0.05f).roundToInt() + 1) { v -> QuranTranslations.setSize(ctx, 0.85f + (v - 1) * 0.05f); changed() }
                         Text("Translation layout", color = p.text, fontWeight = FontWeight.SemiBold)
-                        val lay = remember(tick) { MushafPrefs.trLayout(ctx) }
+                        val lay = remember(tick, rev) { MushafPrefs.trLayout(ctx) }
                         Choice("Line by line", "Start each verse in its own card", lay == "line") { MushafPrefs.setTrLayout(ctx, "line"); changed() }
                         Choice("Text", "Read verses as flowing text", lay == "text") { MushafPrefs.setTrLayout(ctx, "text"); changed() }
                         Choice("Justified", "Align text evenly on both sides", lay == "just") { MushafPrefs.setTrLayout(ctx, "just"); changed() }
@@ -190,13 +191,13 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
                         Text("On click", color = p.text, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Recitation", true) { } }
                         Text("On hold", color = p.text, fontWeight = FontWeight.SemiBold)
-                        val hold = remember(tick) { MushafPrefs.wordHold(ctx) }
+                        val hold = remember(tick, rev) { MushafPrefs.wordHold(ctx) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("Translation", hold == "tr") { MushafPrefs.setWordHold(ctx, "tr"); changed() }
                             Chip("Transliteration", hold == "tl") { MushafPrefs.setWordHold(ctx, "tl"); changed() }
                         }
                         Text("Below each word", color = p.text, fontWeight = FontWeight.SemiBold)
-                        val below = remember(tick) { MushafPrefs.wordBelow(ctx) }
+                        val below = remember(tick, rev) { MushafPrefs.wordBelow(ctx) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("Off", below == "off") { MushafPrefs.setWordBelow(ctx, "off"); vm.edit { it[Keys.QURAN_WBW] = false }; changed() }
                             Chip("Translation", below == "tr") { MushafPrefs.setWordBelow(ctx, "tr"); vm.edit { it[Keys.QURAN_WBW] = true }; changed() }

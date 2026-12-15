@@ -1,5 +1,20 @@
 package app.naseem.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import app.naseem.data.MPage
+import app.naseem.data.MWord
+import app.naseem.data.Mushaf
+import app.naseem.data.MushafRepo
+import app.naseem.data.QcfFonts
+import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,14 +94,16 @@ private class WSpan(val ayah: Int, val pos: Int, val start: Int, val end: Int)
 private fun arabicDigits(n: Int) = n.toString().map { '٠' + (it - '0') }.joinToString("")
 
 /**
- * Reading: one surah as continuous text across the whole screen (no page frame), like Quran.com's Reading mode. An Arabic / Translation switch
- * sits in the surah card; tapping a word recites it, holding shows its meaning, the recited word is lit and the list follows the recitation.
- * The place being read is remembered, so "Continue reading" returns here.
+ * Reading, as on Quran.com: one surah as the printed lines, full width and stacked page after page (no page frame), with the surah card and its
+ * bismillah first (only for surahs that have one). An Arabic / Translation switch sits in the surah card; tapping a word recites it, holding
+ * shows its meaning, the recited word is lit and the list follows the recitation. If the printed pages cannot be loaded (no connection the first
+ * time) the Arabic falls back to plain flowing text. The place being read is remembered, so "Continue reading" returns here.
  */
 @Composable
 internal fun ReadingFlow(
     vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Surah, surahs: List<Surah>, startAyah: Int,
-    close: () -> Unit, onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onSurah: (Int) -> Unit,
+    close: () -> Unit, onSettings: () -> Unit, onTop: (Int) -> Unit,
+    onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onSurah: (Int) -> Unit,
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
@@ -98,31 +115,32 @@ internal fun ReadingFlow(
     var trMap by remember(surah.number) { mutableStateOf<Map<Int, String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    var tick by remember { mutableIntStateOf(0) }
-    var settings by remember { mutableStateOf(false) }
     var translationView by remember { mutableStateOf(false) }
     var selected by remember(surah.number) { mutableStateOf<Int?>(null) }
     var follow by remember(surah.number) { mutableStateOf(true) }
     var auto by remember { mutableStateOf(false) }
     var memorise by remember { mutableStateOf<Int?>(null) }
     var share by remember { mutableStateOf<Triple<Int, String, String?>?>(null) }
+    // the reading choices are keyed on MushafPrefs.rev: a change in the shared settings sheet shows here at once, every time
+    val rev = MushafPrefs.rev.intValue
+    val ed = remember(rev) { MushafPrefs.edition(ctx) }
+    val indoOn = ed.indopak
+    val hold = remember(rev) { MushafPrefs.wordHold(ctx) }
+    val trLayout = remember(rev) { MushafPrefs.trLayout(ctx) }
+    var range by remember(surah.number, ed) { mutableStateOf<IntRange?>(null) }
+    var linesFail by remember(surah.number, ed) { mutableStateOf(false) }
+    val firstAyah = remember(surah.number, ed) { mutableStateMapOf<Int, Int>() }
+    var topA by remember(surah.number) { mutableIntStateOf(startAyah.coerceAtLeast(1)) }
+    var placed by remember(surah.number) { mutableStateOf(false) }
     val state = rememberLazyListState()
     val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
     val indoFont = remember { try { FontFamily(android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
-    val indoOn = remember(tick) { MushafPrefs.edition(ctx).indopak }
-    val hold = remember(tick) { MushafPrefs.wordHold(ctx) }
-    val trLayout = remember(tick) { MushafPrefs.trLayout(ctx) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(surah.number, retry) {
         error = null
-        try {
-            val l = repo.ayahs(surah.number)
-            ayahs = l
-            if (startAyah > CH) state.scrollToItem(LEAD + (startAyah - 1) / CH)
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { error = "This surah needs an internet connection the first time you open it." }
+        try { ayahs = repo.ayahs(surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = "This surah needs an internet connection the first time you open it." }
     }
-    // word data: tap to recite, hold for meaning, the Indo-Pak words, the recited-word highlight. Cached after the first read.
+    // word data: tap to recite, hold for meaning, the recited-word highlight in the plain-text fallback. Cached after the first read.
     LaunchedEffect(surah.number) {
         words = try { repo.wordsOf(surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
@@ -130,27 +148,62 @@ internal fun ReadingFlow(
         trMap = null
         if (s.quranTranslationId != 20) trMap = try { repo.translationMap(surah.number, s.quranTranslationId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
+    // which printed pages this surah spans (two lookups, remembered after the first time)
+    LaunchedEffect(surah.number, ed) {
+        linesFail = false; range = null
+        try {
+            val a = MushafRepo.pageOfVerse(ctx, ed, surah.number, 1)
+            val b = MushafRepo.pageOfVerse(ctx, ed, surah.number, surah.ayahs)
+            if (a != null && b != null && b >= a) range = a..b else linesFail = true
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { linesFail = true }
+    }
 
-    fun topAyah(): Int = ((state.firstVisibleItemIndex - LEAD).coerceAtLeast(0) * CH + 1).coerceIn(1, surah.ayahs)
+    val list = ayahs
+    val linesOk = !translationView && range != null
+    val needList = translationView || (range == null && linesFail)
+    val ready = linesOk || (needList && list != null)
+
+    suspend fun indexOf(a: Int): Int {
+        val r = range
+        if (linesOk && r != null) {
+            val pg = try { MushafRepo.pageOfVerse(ctx, ed, surah.number, a.coerceIn(1, surah.ayahs)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            return 1 + ((pg ?: r.first) - r.first).coerceIn(0, r.last - r.first)
+        }
+        return LEAD + (a - 1) / CH
+    }
+    fun currentTop(): Int {
+        val i = state.firstVisibleItemIndex
+        val r = range
+        if (linesOk && r != null) return firstAyah[r.first + (i - 1).coerceIn(0, r.last - r.first)] ?: topA
+        return ((i - LEAD).coerceAtLeast(0) * CH + 1).coerceIn(1, surah.ayahs)
+    }
+    // put the list at the right place when it first has content, and again when the view changes (Arabic / Translation, script)
+    LaunchedEffect(translationView, ready) {
+        if (!ready) return@LaunchedEffect
+        val a = if (!placed) startAyah else topA
+        placed = true
+        state.scrollToItem(if (a > 1) indexOf(a) else 0)
+    }
     // keep the place: while reading, and the moment the screen closes
     LaunchedEffect(surah.number) {
-        snapshotFlow { state.firstVisibleItemIndex }.collectLatest {
+        snapshotFlow { state.firstVisibleItemIndex to firstAyah.size }.collectLatest {
+            if (placed) { val a = currentTop(); topA = a; onTop(a) }
             delay(1200)
-            val a = topAyah()
+            val a = topA
             vm.edit { e -> e[Keys.QURAN_SURAH] = surah.number; e[Keys.QURAN_AYAH] = a; e[Keys.QURAN_MODE] = 1 }
         }
     }
     DisposableEffect(surah.number) {
         onDispose {
-            val a = topAyah()
+            val a = topA
             vm.edit { e -> e[Keys.QURAN_SURAH] = surah.number; e[Keys.QURAN_AYAH] = a; e[Keys.QURAN_MODE] = 1 }
         }
     }
     // a swipe by the reader pauses following; "Follow recitation" brings it back
     LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress && !auto) follow = false }
-    LaunchedEffect(player.current, player.surah, follow, ayahs) {
-        if (follow && ayahs != null && player.current > 0 && player.surah == surah.number) {
-            val target = LEAD + (player.current - 1) / CH
+    LaunchedEffect(player.current, player.surah, follow, ready) {
+        if (follow && ready && player.current > 0 && player.surah == surah.number) {
+            val target = indexOf(player.current)
             if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) {
                 auto = true
                 try { state.animateScrollToItem(target) } finally { auto = false }
@@ -158,7 +211,6 @@ internal fun ReadingFlow(
         }
     }
 
-    if (settings) ReadingSheet(vm, s, repo, onChanged = { tick++ }) { settings = false }
     memorise?.let { a -> AddToMemorySheet(vm, surah.number, a, surah.ayahs) { memorise = null } }
     share?.let { (a, ar, tr) -> ShareCardDialog(surah.english, surah.number, a, ar, tr) { share = null } }
 
@@ -167,24 +219,23 @@ internal fun ReadingFlow(
         Column(Modifier.fillMaxSize()) {
             QuranBar(title = "${surah.number}. ${surah.english}", sub = "${surah.ayahs} ayahs · ${surah.revelation}", onBack = close) {
                 QIconButton(if (playingHere && player.playing) QI.PAUSE else QI.PLAY, "Play", tint = p.accent) {
-                    if (playingHere) player.toggle() else { follow = true; player.play(surah.number, surah.english, selected ?: topAyah(), surah.ayahs, reciter) }
+                    if (playingHere) player.toggle() else { follow = true; player.play(surah.number, surah.english, selected ?: topA, surah.ayahs, reciter) }
                 }
-                QIconButton(QI.SLIDERS, "Reading settings") { settings = true }
+                QIconButton(QI.SLIDERS, "Reading settings") { onSettings() }
             }
             ModeSwitch(true, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { _ ->
                 vm.edit { it[Keys.QURAN_MODE] = 0 }
-                onVerseMode(surah.number, topAyah())
+                onVerseMode(surah.number, topA)
             }
             if (playingHere && !follow) Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { Chip("Follow recitation", false) { follow = true } }
             player.error?.let { Body(it, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), muted = true, size = 13) }
-            val list = ayahs
             when {
-                error != null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(error ?: "", muted = true); PillButton("Try again") { retry++ } }
-                list == null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                needList && error != null && list == null -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(error ?: "", muted = true); PillButton("Try again") { retry++ } }
+                !ready -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     repeat(6) { Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)).background(p.surface2)) }
                 }
                 else -> {
-                    val chunks = remember(list) { list.chunked(CH) }
+                    val chunks = remember(list) { list?.chunked(CH) ?: emptyList() }
                     LazyColumn(state = state, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp + LocalBottomInset.current + (if (selected != null) 80.dp else 0.dp))) {
                         item(key = "head") {
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -205,28 +256,37 @@ internal fun ReadingFlow(
                                 }
                             }
                         }
-                        item(key = "bism") {
-                            if (surah.number != 1 && surah.number != 9) {
-                                Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont).sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
-                            } else Box(Modifier.height(8.dp))
-                        }
-                        itemsIndexed(chunks, key = { i, _ -> "c$i" }) { _, chunk ->
-                            val first = chunk.first().number
-                            val last = chunk.last().number
-                            if (!translationView) {
-                                ArabicChunk(
-                                    chunk, words, indoOn, indoFont, s.quranFont, hold,
-                                    hiAyah = if (playingHere && player.current in first..last) player.current else 0,
-                                    hiWord = if (playingHere && player.current in first..last) player.word else 0,
-                                    selAyah = selected?.takeIf { it in first..last } ?: 0,
-                                    tapAyah = if (player.tapSurah == surah.number && player.tapAyah in first..last) player.tapAyah else 0,
-                                    tapPos = player.tapPos,
-                                ) { a, pos ->
-                                    selected = a
-                                    player.playWord(ctx, surah.number, a, pos, reciter, words?.get(a)?.firstOrNull { it.pos == pos }?.audio)
+                        val r = range
+                        if (linesOk && r != null) {
+                            // the printed lines, page after page, full width; the banner and bismillah are drawn where the surah starts
+                            items(r.last - r.first + 1, key = { "p${r.first + it}" }) { i ->
+                                val n = r.first + i
+                                ReadingPage(vm, ed, n, surah.number, hold, selected, onFirst = { a -> firstAyah[n] = a }, onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, onSelect = { a -> selected = if (selected == a) null else a })
+                            }
+                        } else if (list != null) {
+                            item(key = "bism") {
+                                if (surah.number != 1 && surah.number != 9) {
+                                    Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont).sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+                                } else Box(Modifier.height(8.dp))
+                            }
+                            itemsIndexed(chunks, key = { i, _ -> "c$i" }) { _, chunk ->
+                                val first = chunk.first().number
+                                val last = chunk.last().number
+                                if (!translationView) {
+                                    ArabicChunk(
+                                        chunk, words, indoOn, indoFont, s.quranFont, hold,
+                                        hiAyah = if (playingHere && player.current in first..last) player.current else 0,
+                                        hiWord = if (playingHere && player.current in first..last) player.word else 0,
+                                        selAyah = selected?.takeIf { it in first..last } ?: 0,
+                                        tapAyah = if (player.tapSurah == surah.number && player.tapAyah in first..last) player.tapAyah else 0,
+                                        tapPos = player.tapPos,
+                                    ) { a, pos ->
+                                        selected = a
+                                        player.playWord(ctx, surah.number, a, pos, reciter, words?.get(a)?.firstOrNull { it.pos == pos }?.audio)
+                                    }
+                                } else {
+                                    TranslationChunk(chunk, trMap, trLayout, (s.quranFont * 0.62f).toInt().coerceAtLeast(14), selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
                                 }
-                            } else {
-                                TranslationChunk(chunk, trMap, trLayout, (s.quranFont * 0.62f).toInt().coerceAtLeast(14), selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
                             }
                         }
                         item(key = "end") {
@@ -262,6 +322,138 @@ internal fun ReadingFlow(
                 }
                 QIconButton(QI.CLOSE, "Close", tint = p.muted, size = 36.dp) { selected = null }
             }
+        }
+    }
+}
+
+/**
+ * One printed page of the surah, the way Quran.com's Reading mode draws it: every line fitted to the full width (the same fit as the page view),
+ * words as separate tap targets, the banner and bismillah where the surah begins. Lines belong to this surah only; a page shared with the
+ * neighbouring surah shows just its own part.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReadingPage(
+    vm: AppVm, ed: Mushaf, n: Int, surahNo: Int, hold: String, selected: Int?,
+    onFirst: (Int) -> Unit, onWord: (MWord) -> Unit, onSelect: (Int) -> Unit,
+) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val player = vm.player
+    var page by remember(ed, n) { mutableStateOf<MPage?>(null) }
+    var fams by remember(ed, n) { mutableStateOf<Map<Int, FontFamily>>(emptyMap()) }
+    var failed by remember(ed, n) { mutableStateOf<String?>(null) }
+    var retry by remember(ed, n) { mutableIntStateOf(0) }
+    var tipFor by remember(ed, n) { mutableStateOf<MWord?>(null) }
+    val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
+    val indoFace = remember { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf") }
+    val indoFam = remember { FontFamily(indoFace) }
+
+    LaunchedEffect(ed, n, retry) {
+        failed = null
+        try {
+            val pg = MushafRepo.page(ctx, ed, n)
+            if (pg.lines.isEmpty()) throw java.io.IOException("This page came back without its printed lines")
+            if (ed == Mushaf.MADANI) {
+                val map = HashMap<Int, FontFamily>()
+                for (fp in pg.lines.flatten().map { it.page }.distinct()) map[fp] = QcfFonts.family(ctx, fp) ?: throw java.io.IOException("The page font could not be loaded")
+                fams = map
+            }
+            pg.lines.flatten().firstOrNull { it.surah == surahNo }?.let { onFirst(it.ayah) }
+            page = pg
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
+    }
+    val pg = page
+    if (pg == null) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (failed != null) {
+                Body("Could not load page $n: $failed", muted = true)
+                PillButton("Try again") { retry++ }
+            } else repeat(12) { Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(p.surface2)) }
+        }
+        return
+    }
+
+    val indo = ed.indopak
+    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = ed == Mushaf.MADANI && n <= 2
+        val availPx = with(density) { maxWidth.toPx() } * (if (narrow) 0.8f else 1f)
+        val gapPx = 0.28f * 40f
+        val indoPaint = remember { android.graphics.Paint().also { it.typeface = indoFace; it.textSize = 40f } }
+        fun nat(line: List<MWord>): Float = line.sumOf { w ->
+            (if (indo) indoPaint.measureText(w.text) else QcfFonts.width40(w.page, w.text)).toDouble()
+        }.toFloat() + gapPx * (line.size - 1)
+        val natural = remember(pg, fams) { pg.lines.map { nat(it) } }
+        val widest = max(1f, natural.maxOrNull() ?: 1f)
+        // fs is in pixels (the widths are pixel widths at 40px); text sizes in Compose are sp, so convert
+        val fs = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
+        val fsSp = with(density) { fs.toSp() }
+        val gap = with(density) { (fs * 0.28f).toDp() }
+
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            pg.lines.forEachIndexed { i, full ->
+                val line = full.filter { it.surah == surahNo }
+                if (line.isEmpty()) return@forEachIndexed
+                val w0 = line.first()
+                if (w0.ayah == 1 && w0.pos == 1) {
+                    // surah banner, then the bismillah where the surah has one of its own
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (p.dark) Color(0xFF3A3220) else Color(0xFFEFE5CC)).border(BorderStroke(1.5.dp, if (p.dark) Color(0xFF7A6A44) else Color(0xFFA99B7F)), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("surah", fontFamily = sura, fontSize = 34.sp, color = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22))
+                            Text("  " + surahNo.toString().padStart(3, '0'), fontFamily = sura, fontSize = 34.sp, color = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22))
+                        }
+                    }
+                    if (surahNo != 1 && surahNo != 9) {
+                        Text(
+                            if (indo) "بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ" else "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                            color = p.text, fontSize = fsSp * 0.8f, fontFamily = if (indo) indoFam else FontFamily.Serif, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                    }
+                }
+                val short = narrow || natural.getOrElse(i) { widest } < widest * 0.86f
+                val partial = line.size < full.size
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (partial) Arrangement.spacedBy(gap) else if (short) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        line.forEach { w ->
+                            val active = !w.end && player.active && player.surah == w.surah && player.current == w.ayah && player.word == w.pos
+                            val tapped = !w.end && player.tapSurah == w.surah && player.tapAyah == w.ayah && player.tapPos == w.pos
+                            val inAyah = selected == w.ayah
+                            val playing = player.active && player.surah == w.surah && player.current == w.ayah
+                            Box {
+                                Text(
+                                    w.text,
+                                    color = if (w.end) gold else p.text,
+                                    style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif), fontWeight = FontWeight.Normal),
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .background(
+                                            if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inAyah) p.accent.copy(alpha = 0.18f) else if (playing) p.accent.copy(alpha = 0.08f) else Color.Transparent,
+                                            RoundedCornerShape(4.dp),
+                                        )
+                                        .combinedClickable(
+                                            onClick = { onSelect(w.ayah); if (!w.end) onWord(w) },
+                                            onLongClick = { if (!w.end) tipFor = w },
+                                        ),
+                                )
+                                if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
+                            }
+                        }
+                    }
+                }
+            }
+            Text("$n", color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
         }
     }
 }

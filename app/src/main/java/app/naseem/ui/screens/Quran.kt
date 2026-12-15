@@ -252,12 +252,12 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
     var trTick by remember { mutableIntStateOf(0) }
     val extraIds = remember(s.quranTranslationId, trTick) { QuranTranslations.selected(rctx).filter { it != s.quranTranslationId } }
     var extras by remember { mutableStateOf<Map<Int, List<String>>>(emptyMap()) }
-    val tjOn = remember(trTick) { MushafPrefs.tajweed(rctx) }
+    val tjOn = remember(trTick, MushafPrefs.rev.intValue) { MushafPrefs.tajweed(rctx) }
     var tjMap by remember { mutableStateOf<Map<Int, String>?>(null) }
-    val indoOn = remember(trTick) { MushafPrefs.edition(rctx).indopak }
-    val below = remember(trTick) { MushafPrefs.wordBelow(rctx) }
-    val hold = remember(trTick) { MushafPrefs.wordHold(rctx) }
-    val trLayout = remember(trTick) { MushafPrefs.trLayout(rctx) }
+    val indoOn = remember(trTick, MushafPrefs.rev.intValue) { MushafPrefs.edition(rctx).indopak }
+    val below = remember(trTick, MushafPrefs.rev.intValue) { MushafPrefs.wordBelow(rctx) }
+    val hold = remember(trTick, MushafPrefs.rev.intValue) { MushafPrefs.wordHold(rctx) }
+    val trLayout = remember(trTick, MushafPrefs.rev.intValue) { MushafPrefs.trLayout(rctx) }
     LaunchedEffect(surah.number, tjOn) {
         tjMap = if (!tjOn) null else try { MushafRepo.tajweed(rctx, surah.number) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }

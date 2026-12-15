@@ -95,20 +95,27 @@ fun MushafReaderScreen(
     close: () -> Unit, onVerseMode: (surah: Int, ayah: Int) -> Unit,
     onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit,
     onFlowing: (Int, Int) -> Unit = { _, _ -> },
+    onSettings: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var ed by remember { mutableStateOf(MushafPrefs.edition(ctx)) }
     var page0 by remember { mutableIntStateOf(startPage) }
+    var headNow by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val scope = rememberCoroutineScope()
-    key(ed) {
-        PagerScreen(vm, s, repo, surahs, ed, page0, close, onVerseMode, onTafsir, onTranslation, onPage, onFlowing) { newEd, verse ->
-            scope.launch {
-                val pg = if (verse != null) try { MushafRepo.pageOfVerse(ctx, newEd, verse.first, verse.second) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
-                MushafPrefs.setEdition(ctx, newEd)
-                page0 = (pg ?: page0).coerceIn(1, newEd.pages)
-                ed = newEd
-            }
+    // The settings sheet lives above this screen (in the Quran tab), so it can stay open while the screen is swapped. The script or line count
+    // being changed there lands in MushafPrefs; this screen follows it, keeping the place by the verse at the top of the page.
+    val rev = MushafPrefs.rev.intValue
+    LaunchedEffect(rev) {
+        val now = MushafPrefs.edition(ctx)
+        if (now != ed) {
+            val verse = headNow
+            val pg = if (verse != null) try { MushafRepo.pageOfVerse(ctx, now, verse.first, verse.second) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            page0 = (pg ?: page0).coerceIn(1, now.pages)
+            ed = now
         }
+    }
+    key(ed) {
+        PagerScreen(vm, s, repo, surahs, ed, page0, close, onVerseMode, onTafsir, onTranslation, onPage, onFlowing, onSettings) { h -> headNow = h }
     }
 }
 
@@ -116,7 +123,7 @@ fun MushafReaderScreen(
 private fun PagerScreen(
     vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah>, ed: Mushaf, startPage: Int,
     close: () -> Unit, onVerseMode: (Int, Int) -> Unit, onTafsir: (Int, Int) -> Unit, onTranslation: (Int, Int) -> Unit, onPage: (Int) -> Unit, onFlowing: (Int, Int) -> Unit,
-    onEdition: (Mushaf, Pair<Int, Int>?) -> Unit,
+    onOpenSettings: () -> Unit, onHead: (Pair<Int, Int>?) -> Unit,
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
@@ -129,7 +136,6 @@ private fun PagerScreen(
     var follow by remember { mutableStateOf(true) }
     var auto by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var settings by remember { mutableStateOf(false) }
     var memorise by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var share by remember { mutableStateOf<Triple<Int, Int, Pair<String, String?>>?>(null) }
     var zoom by remember { mutableFloatStateOf(MushafPrefs.zoom(ctx)) }
@@ -168,15 +174,19 @@ private fun PagerScreen(
         }
     }
 
-    if (settings) ReadingSheet(
-        vm, s, repo,
-        onEdition = { m -> settings = false; if (m != ed) onEdition(m, head) },
-        onChanged = {
-            zoom = MushafPrefs.zoom(ctx); ayahMode = MushafPrefs.ayahMode(ctx); holdTick++
+    // choices changed in the settings sheet (which lives above this screen) are picked up here at once
+    val rev = MushafPrefs.rev.intValue
+    var lastPrinted by remember { mutableStateOf(MushafPrefs.printed(ctx)) }
+    LaunchedEffect(rev) {
+        zoom = MushafPrefs.zoom(ctx); ayahMode = MushafPrefs.ayahMode(ctx); holdTick++
+        val now = MushafPrefs.printed(ctx)
+        if (now != lastPrinted) {
+            lastPrinted = now
             // "Flowing text" was chosen: leave the printed pages for the flowing Reading view at this place
-            if (!MushafPrefs.printed(ctx)) head?.let { h -> settings = false; onFlowing(h.first, h.second) }
-        },
-    ) { settings = false }
+            if (!now) head?.let { h -> onFlowing(h.first, h.second) }
+        }
+    }
+    LaunchedEffect(head) { onHead(head) }
     memorise?.let { (sn, an) -> AddToMemorySheet(vm, sn, an, surahs.getOrNull(sn - 1)?.ayahs ?: an) { memorise = null } }
     share?.let { (sn, an, t) -> ShareCardDialog(surahs.getOrNull(sn - 1)?.english ?: "Surah $sn", sn, an, t.first, t.second) { share = null } }
 
@@ -197,7 +207,7 @@ private fun PagerScreen(
                 val pkey = "p:$page"
                 val psaved = Bookmarks.has(s.bookmarks, pkey)
                 QIconButton(if (psaved) QI.BOOKMARK_ON else QI.BOOKMARK, "Save page", tint = if (psaved) p.accent else p.text) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, pkey) } }
-                QIconButton(QI.SLIDERS, "Reading settings") { settings = true }
+                QIconButton(QI.SLIDERS, "Reading settings") { onOpenSettings() }
             }
             ModeSwitch(true, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { _ ->
                 vm.edit { it[Keys.QURAN_MODE] = 0 }
@@ -352,7 +362,9 @@ private fun MushafPageView(
         val natural = remember(pg, fams) { pg.lines.map { nat(it) } }
         val widest = max(1f, natural.maxOrNull() ?: 1f)
         // fs is in pixels (the widths above are pixel widths at 40px); text sizes in Compose are sp, so convert
-        val fs = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
+        val fitted = max(8f * density.density, min((if (indo) 64f else 56f) * density.density, 40f * availPx / widest))
+        // "Ayah per line" wraps words inside each ayah, so the size must not be the full-line fit (that left one or two words per line)
+        val fs = if (ayahMode) min(fitted, 30f * density.density) else fitted
         val fsSp = with(density) { fs.toSp() }
 
         val hold = remember(holdTick) { MushafPrefs.wordHold(ctx) }

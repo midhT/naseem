@@ -34,34 +34,36 @@ data class MPage(val page: Int, val juz: Int, val lines: List<List<MWord>>)
 
 /** Persisted reading choices. */
 object MushafPrefs {
+    /** Bumped on every change, so any screen that reads its choices keyed on this updates the moment another screen changes them. */
+    val rev = androidx.compose.runtime.mutableIntStateOf(0)
     private fun p(ctx: Context) = ctx.getSharedPreferences("naseem_mushaf", Context.MODE_PRIVATE)
     fun edition(ctx: Context): Mushaf = Mushaf.of(p(ctx).getString("ed", null)) ?: Mushaf.MADANI
-    fun setEdition(ctx: Context, m: Mushaf) { p(ctx).edit().putString("ed", m.key).apply() }
+    fun setEdition(ctx: Context, m: Mushaf) { rev.intValue++; p(ctx).edit().putString("ed", m.key).apply() }
     /** The reader's main switch: verse by verse, or Mushaf pages (the original's "Verse by verse | Mushaf page"). */
     fun pageMode(ctx: Context): Boolean = p(ctx).getBoolean("pagemode", true)
-    fun setPageMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("pagemode", on).apply() }
+    fun setPageMode(ctx: Context, on: Boolean) { rev.intValue++; p(ctx).edit().putBoolean("pagemode", on).apply() }
     /** Page view layout: false = printed lines, true = each ayah on its own line(s). */
     fun ayahMode(ctx: Context): Boolean = p(ctx).getBoolean("ayahmode", false)
-    fun setAyahMode(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("ayahmode", on).apply() }
+    fun setAyahMode(ctx: Context, on: Boolean) { rev.intValue++; p(ctx).edit().putBoolean("ayahmode", on).apply() }
     /** Reading layout: false = flowing surah text, true = the printed Mushaf pages. */
     fun printed(ctx: Context): Boolean = p(ctx).getBoolean("printed", false)
-    fun setPrinted(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("printed", on).apply() }
+    fun setPrinted(ctx: Context, on: Boolean) { rev.intValue++; p(ctx).edit().putBoolean("printed", on).apply() }
     /** What a held word shows: "tr" translation or "tl" transliteration. */
     fun wordHold(ctx: Context): String = p(ctx).getString("wordhold", "tr") ?: "tr"
-    fun setWordHold(ctx: Context, v: String) { p(ctx).edit().putString("wordhold", v).apply() }
+    fun setWordHold(ctx: Context, v: String) { rev.intValue++; p(ctx).edit().putString("wordhold", v).apply() }
     /** What shows under every word: "off", "tr" or "tl". */
     fun wordBelow(ctx: Context): String = p(ctx).getString("wordbelow", "off") ?: "off"
-    fun setWordBelow(ctx: Context, v: String) { p(ctx).edit().putString("wordbelow", v).apply() }
+    fun setWordBelow(ctx: Context, v: String) { rev.intValue++; p(ctx).edit().putString("wordbelow", v).apply() }
     /** Translation layout: "line" (a card per verse), "text" (flowing) or "just" (justified). */
     fun trLayout(ctx: Context): String = p(ctx).getString("trlayout", "line") ?: "line"
-    fun setTrLayout(ctx: Context, v: String) { p(ctx).edit().putString("trlayout", v).apply() }
+    fun setTrLayout(ctx: Context, v: String) { rev.intValue++; p(ctx).edit().putString("trlayout", v).apply() }
     /** The page last read in each printed edition. */
     fun lastPage(ctx: Context, ed: Mushaf): Int = p(ctx).getInt("last_${ed.key}", 0)
     fun setLastPage(ctx: Context, ed: Mushaf, n: Int) { p(ctx).edit().putInt("last_${ed.key}", n).apply() }
     fun tajweed(ctx: Context): Boolean = p(ctx).getBoolean("tajweed", false)
-    fun setTajweed(ctx: Context, on: Boolean) { p(ctx).edit().putBoolean("tajweed", on).apply() }
+    fun setTajweed(ctx: Context, on: Boolean) { rev.intValue++; p(ctx).edit().putBoolean("tajweed", on).apply() }
     fun zoom(ctx: Context): Float = p(ctx).getFloat("zoom", 1f).coerceIn(1f, 3f)
-    fun setZoom(ctx: Context, z: Float) { p(ctx).edit().putFloat("zoom", z.coerceIn(1f, 3f)).apply() }
+    fun setZoom(ctx: Context, z: Float) { rev.intValue++; p(ctx).edit().putFloat("zoom", z.coerceIn(1f, 3f)).apply() }
 }
 
 /** Page-by-page text from the Quran.com v4 API, with each word's line number, cached on the device. */

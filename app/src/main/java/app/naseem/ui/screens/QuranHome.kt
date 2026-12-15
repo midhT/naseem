@@ -94,8 +94,11 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     var openPage by remember { mutableIntStateOf(0) }
     var readSurah by remember { mutableStateOf<Surah?>(null) }
     var readAt by remember { mutableIntStateOf(1) }
-    var printedTick by remember { mutableIntStateOf(0) }
-    val printed = remember(printedTick) { MushafPrefs.printed(ctx) }
+    var readTop by remember { mutableIntStateOf(1) }
+    // the reading choices are read keyed on MushafPrefs.rev, so a change made in any screen (the settings sheet is shared) shows up here at once
+    val rev = MushafPrefs.rev.intValue
+    val printed = remember(rev) { MushafPrefs.printed(ctx) }
+    val edition = remember(rev) { MushafPrefs.edition(ctx) }
     var tafsirKey by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var memory by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -103,7 +106,6 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var typedPage by remember { mutableStateOf("") }
-    var edition by remember { mutableStateOf(MushafPrefs.edition(ctx)) }
 
     LaunchedEffect(retry) {
         error = null
@@ -128,7 +130,19 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
         } else { openAt = ayah; open = sr }
     }
 
-    if (showSettings) ReaderSettings(vm, s, repo, s.quranMode == 1, { _ -> }, { printedTick++; edition = MushafPrefs.edition(ctx) }) { showSettings = false }
+    if (showSettings) ReaderSettings(vm, s, repo, s.quranMode == 1, { _ -> }) { showSettings = false }
+    // "Printed pages" chosen while reading the flowing text: carry on at the same place on the printed page
+    var lastPrinted by remember { mutableStateOf(printed) }
+    LaunchedEffect(printed) {
+        if (printed == lastPrinted) return@LaunchedEffect
+        lastPrinted = printed
+        val cur = readSurah
+        if (printed && cur != null) {
+            val pg = try { MushafRepo.pageOfVerse(ctx, edition, cur.number, readTop.coerceAtLeast(1)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (pg != null) { readSurah = null; openPage = pg }
+            else { MushafPrefs.setPrinted(ctx, false); android.widget.Toast.makeText(ctx, "Printed pages need an internet connection the first time", android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
     if (memory) {
         BackHandler { memory = false }
         MemoryScreen(vm, s, repo) { memory = false }
@@ -149,7 +163,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     if (rs != null && list != null) {
         BackHandler { readSurah = null }
         ReadingFlow(
-            vm, s, repo, rs, list, readAt, close = { readSurah = null },
+            vm, s, repo, rs, list, readAt, close = { readSurah = null }, onSettings = { showSettings = true }, onTop = { readTop = it },
             onVerseMode = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> readSurah = null; openAt = an; open = sr } },
             onTafsir = { sn, an -> readAt = an; tafsirKey = sn to an },
             onSurah = { n -> list.getOrNull(n - 1)?.let { readAt = 1; readSurah = it } },
@@ -177,6 +191,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
             onTranslation = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> openPage = 0; openAt = an; open = sr } },
             onPage = { openPage = it },
             onFlowing = { sn, an -> list.getOrNull(sn - 1)?.let { sr -> openPage = 0; readAt = an; readSurah = sr } },
+            onSettings = { showSettings = true },
         )
         return
     }
@@ -322,7 +337,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         item(key = "plabel", span = { GridItemSpan(maxLineSpan) }) { Eyebrow("Page view script") }
                         item(key = "pscript", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Mushaf.entries.forEach { m -> Chip(m.label, edition == m) { MushafPrefs.setEdition(ctx, m); edition = m } }
+                                Mushaf.entries.forEach { m -> Chip(m.label, edition == m) { MushafPrefs.setEdition(ctx, m) } }
                             }
                         }
                         item(key = "pgo", span = { GridItemSpan(maxLineSpan) }) {
