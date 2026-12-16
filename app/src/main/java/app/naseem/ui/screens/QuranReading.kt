@@ -72,6 +72,7 @@ import app.naseem.data.Keys
 import app.naseem.data.MushafPrefs
 import app.naseem.data.QWord
 import app.naseem.data.QuranRepo
+import app.naseem.data.QuranTranslations
 import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
@@ -127,6 +128,7 @@ internal fun ReadingFlow(
     val indoOn = ed.indopak
     val hold = remember(rev) { MushafPrefs.wordHold(ctx) }
     val trLayout = remember(rev) { MushafPrefs.trLayout(ctx) }
+    val trSizeSp = remember(rev) { (16 * QuranTranslations.size(ctx)).toInt() }
     var range by remember(surah.number, ed) { mutableStateOf<IntRange?>(null) }
     var linesFail by remember(surah.number, ed) { mutableStateOf(false) }
     val firstAyah = remember(surah.number, ed) { mutableStateMapOf<Int, Int>() }
@@ -285,7 +287,7 @@ internal fun ReadingFlow(
                                         player.playWord(ctx, surah.number, a, pos, reciter, words?.get(a)?.firstOrNull { it.pos == pos }?.audio)
                                     }
                                 } else {
-                                    TranslationChunk(chunk, trMap, trLayout, (s.quranFont * 0.62f).toInt().coerceAtLeast(14), selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
+                                    TranslationChunk(chunk, trMap, trLayout, trSizeSp, selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
                                 }
                             }
                         }
@@ -546,13 +548,28 @@ private fun TranslationChunk(chunk: List<Ayah>, trMap: Map<Int, String>?, layout
             }
         }
     } else {
+        val spans = ArrayList<Triple<Int, Int, Int>>()
         val text = buildAnnotatedString {
             chunk.forEach { a ->
+                val st = length
                 withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.Bold, fontSize = (size * 0.8f).sp)) { append("${a.number} ") }
-                if (playingHere && current == a.number) withStyle(SpanStyle(background = p.accent.copy(alpha = 0.16f))) { append(textOf(a)) } else append(textOf(a))
+                val on = (playingHere && current == a.number) || selected == a.number
+                if (on) withStyle(SpanStyle(background = p.accent.copy(alpha = 0.16f))) { append(textOf(a)) } else append(textOf(a))
+                spans += Triple(a.number, st, length)
                 append("  ")
             }
         }
-        Text(text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.6f).sp, textAlign = if (layout == "just") TextAlign.Justify else TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
+        Text(
+            text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.6f).sp, textAlign = if (layout == "just") TextAlign.Justify else TextAlign.Start,
+            onTextLayout = { lay = it },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).pointerInput(chunk) {
+                detectTapGestures { pos ->
+                    val l = lay ?: return@detectTapGestures
+                    val i = l.getOffsetForPosition(pos)
+                    spans.firstOrNull { i >= it.second && i < it.third }?.let { onTap(it.first) }
+                }
+            },
+        )
     }
 }

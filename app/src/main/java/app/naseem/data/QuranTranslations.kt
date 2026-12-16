@@ -50,6 +50,7 @@ object QuranTranslations {
     }
 
     fun set(ctx: Context, ids: List<Int>) {
+        MushafPrefs.rev.intValue++
         prefs(ctx).edit().putString("ids", ids.distinct().take(MAX).joinToString(",")).apply()
     }
 
@@ -57,6 +58,7 @@ object QuranTranslations {
     fun size(ctx: Context): Float = prefs(ctx).getFloat("size", 1f).coerceIn(0.85f, 1.3f)
 
     fun setSize(ctx: Context, v: Float) {
+        MushafPrefs.rev.intValue++
         prefs(ctx).edit().putFloat("size", v.coerceIn(0.85f, 1.3f)).apply()
     }
 
