@@ -64,7 +64,14 @@ class DnsUpstream(private val protect: (Socket)->Boolean) {
         val url=URL(s.address)
         val bootstrap=s.bootstrapIp
         val client=OkHttpClient.Builder()
-            .dns { host -> if(host==url.host && bootstrap.isNotBlank()) listOf(InetAddress.getByName(bootstrap)) else throw UnknownHostException("No bootstrap configured for $host") }
+            .dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    if (hostname.equals(url.host, ignoreCase = true) && bootstrap.isNotBlank()) {
+                        return listOf(InetAddress.getByName(bootstrap))
+                    }
+                    throw UnknownHostException("No bootstrap configured for $hostname")
+                }
+            })
             .connectTimeout(7,TimeUnit.SECONDS).readTimeout(9,TimeUnit.SECONDS).build()
         val req=Request.Builder().url(s.address).header("Accept","application/dns-message")
             .post(data.toRequestBody("application/dns-message".toMediaType())).build()

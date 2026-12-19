@@ -26,6 +26,7 @@ class MainActivity:ComponentActivity() {
     private val consent=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if(it.resultCode==Activity.RESULT_OK && startAfterConsent) launchVpn(pending)
     }
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         store=ProfileStore(this)
