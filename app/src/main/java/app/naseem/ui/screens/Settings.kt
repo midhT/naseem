@@ -260,6 +260,13 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
+                        Text("iOS style", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("Apple-style greys, rounder cards, capsule buttons, press-scale on every control, thinner icons and glass switches and sliders.", muted = true, size = 12)
+                    }
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.iosUi, onCheckedChange = { v -> vm.edit { it[Keys.IOS_UI] = v } })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text("Haptic feedback", color = p.text, fontWeight = FontWeight.Bold)
                         Body("A short tick on each Tasbeeh and Adhkar count.", muted = true, size = 12)
                     }

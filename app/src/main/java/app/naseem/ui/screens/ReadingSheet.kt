@@ -227,10 +227,12 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(4.dp)) {
+    val ios = app.naseem.ui.LocalIos.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(if (ios) 3.dp else 4.dp)) {
         options.forEachIndexed { i, t ->
+            val thumb = if (ios) (if (p.dark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.White) else p.bg
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (i == selected) p.bg else androidx.compose.ui.graphics.Color.Transparent).clickable { onSelect(i) }.padding(vertical = 11.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (i == selected) thumb else androidx.compose.ui.graphics.Color.Transparent).clickable { onSelect(i) }.padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(t, color = if (i == selected) p.text else p.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
         }

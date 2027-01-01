@@ -3,7 +3,16 @@ package app.naseem.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import app.naseem.ui.screens.QI
+import app.naseem.ui.screens.QIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +45,21 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 val CardShape = RoundedCornerShape(22.dp)
+private val IosCardShape = RoundedCornerShape(26.dp)
+
+/** iOS press feedback (LastWave's IosPressIndication): a control shrinks a little while pressed and springs back. No-op when the iOS look is off. */
+@Composable
+fun Modifier.pressScale(source: MutableInteractionSource, down: Float = 0.95f): Modifier {
+    if (!LocalIos.current) return this
+    val pressed by source.collectIsPressedAsState()
+    val s by animateFloatAsState(if (pressed) down else 1f, spring(0.68f, if (pressed) 1100f else 380f), label = "press")
+    return this.graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** Ripple normally; in the iOS look no ripple, the press scale above does the work. */
+@Composable
+fun Modifier.tappable(source: MutableInteractionSource, onClick: () -> Unit): Modifier =
+    clickable(interactionSource = source, indication = if (LocalIos.current) null else LocalIndication.current, onClick = onClick)
 
 /**
  * Height of the floating glass chrome (nav bar, mini-player, system bar) at the bottom. Pages scroll underneath it so the glass has real content
@@ -55,8 +79,12 @@ fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padd
 @Composable
 fun FlatCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
     val p = LocalPalette.current
-    var m = modifier.clip(CardShape).background(p.surface).border(BorderStroke(if (onClick != null) 1.2.dp else 1.dp, if (onClick != null) p.line.copy(alpha = (p.line.alpha * 1.6f).coerceAtMost(0.5f)) else p.line), CardShape)
-    if (onClick != null) m = m.clickable(onClick = onClick)
+    val ios = LocalIos.current
+    val shape = if (ios) IosCardShape else CardShape
+    val src = remember { MutableInteractionSource() }
+    var m = modifier.pressScale(src, 0.97f).clip(shape).background(p.surface)
+        .border(BorderStroke(if (onClick != null && !ios) 1.2.dp else 1.dp, if (onClick != null && !ios) p.line.copy(alpha = (p.line.alpha * 1.6f).coerceAtMost(0.5f)) else p.line), shape)
+    if (onClick != null) m = m.tappable(src, onClick)
     Box(m.padding(padding)) { content() }
 }
 
@@ -79,26 +107,41 @@ fun Body(text: String, modifier: Modifier = Modifier, muted: Boolean = false, si
 @Composable
 fun PillButton(text: String, modifier: Modifier = Modifier, filled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val ios = LocalIos.current
     val shape = RoundedCornerShape(50)
+    val src = remember { MutableInteractionSource() }
+    // iOS: a capsule with a faint glass rim; the outline variant becomes a tonal fill instead of a border
+    val bg = if (filled) p.accent else if (ios) p.surface2 else Color.Transparent
+    val rim = if (ios) (if (filled) Color.White.copy(alpha = if (p.dark) 0.18f else 0.5f) else Color.Transparent) else if (filled) p.accent else p.line
     Box(
-        modifier = modifier
+        modifier = modifier.pressScale(src)
             .clip(shape)
-            .background(if (filled) p.accent else Color.Transparent)
-            .border(BorderStroke(1.dp, if (filled) p.accent else p.line), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .background(bg)
+            .border(BorderStroke(1.dp, rim), shape)
+            .tappable(src, onClick)
+            .padding(horizontal = 20.dp, vertical = if (ios) 13.dp else 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (filled) p.onAccent else p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(text, color = if (filled) p.onAccent else p.text, fontWeight = if (ios) FontWeight.SemiBold else FontWeight.Bold, fontSize = if (ios) 15.sp else 14.sp)
     }
 }
 
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)?) {
+    val p = LocalPalette.current
+    val ios = LocalIos.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onBack != null) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = LocalPalette.current.text)
+            val src = remember { MutableInteractionSource() }
+            if (ios) {
+                // iOS header button: a tonal circle holding a thin chevron
+                Box(Modifier.size(40.dp).pressScale(src, 0.88f).clip(CircleShape).background(p.surface2).tappable(src, onBack), contentAlignment = Alignment.Center) {
+                    QIcon(QI.BACK, p.text, 20.dp)
+                }
+            } else {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = p.text)
+                }
             }
         }
         Heading(title)
@@ -108,12 +151,14 @@ fun TopBar(title: String, onBack: (() -> Unit)?) {
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val ios = LocalIos.current
     val shape = RoundedCornerShape(50)
+    val src = remember { MutableInteractionSource() }
     Box(
-        Modifier.clip(shape).background(if (selected) p.accent else Color.Transparent)
-            .border(BorderStroke(1.dp, if (selected) p.accent else p.line), shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        Modifier.pressScale(src).clip(shape).background(if (selected) p.accent else if (ios) p.surface2 else Color.Transparent)
+            .border(BorderStroke(1.dp, if (selected) p.accent else if (ios) Color.Transparent else p.line), shape)
+            .tappable(src, onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    ) { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = if (ios) FontWeight.SemiBold else FontWeight.Bold) }
 }
 
 /** A clock that ticks on each whole second; only composables that read it recompose. */

@@ -38,9 +38,15 @@ private fun accentColor(index: Int, dark: Boolean, hue: Int): Color = when (inde
  * [amoled] swaps the graphite dark surfaces for true black (dark mode only) so OLED pixels switch off. [hue] is the custom accent's hue,
  * the same single-number idea LastWave uses for its accent (it derives a whole scheme from one hue; here the hue picks one accent colour).
  */
-fun palette(dark: Boolean, accentIndex: Int, amoled: Boolean = false, hue: Int = 160): Palette {
+fun palette(dark: Boolean, accentIndex: Int, amoled: Boolean = false, hue: Int = 160, ios: Boolean = false): Palette {
     val accent = accentColor(accentIndex, dark, hue)
     val onAccent = if (accent.luminance() > 0.45f) Color(0xFF0C0E0F) else Color.White
+    // iOS neutrals (LastWave's iOS theme): only the greys change, the accent stays the user's
+    if (ios) return when {
+        dark && amoled -> Palette(true, Color(0xFF000000), Color(0xFF0C0C0C), Color(0xFF191919), Color(0xFFF8F8FA), Color(0xFFB7B7BF), Color(0x26FFFFFF), accent, onAccent)
+        dark -> Palette(true, Color(0xFF0D0D0F), Color(0xFF1C1C1E), Color(0xFF2C2C2E), Color(0xFFF8F8FA), Color(0xFFB7B7BF), Color(0x26FFFFFF), accent, onAccent)
+        else -> Palette(false, Color(0xFFF6F6F8), Color(0xFFFFFFFF), Color(0xFFE8E8ED), Color(0xFF101012), Color(0xFF606068), Color(0x1F000000), accent, onAccent)
+    }
     if (dark && amoled) return Palette(
         true, Color(0xFF000000), Color(0xFF0B0B0B), Color(0xFF151515), Color(0xFFFFFFFF), Color(0xFFB4B9B7),
         Color(0x26FFFFFF), accent, onAccent,
@@ -56,10 +62,13 @@ fun palette(dark: Boolean, accentIndex: Int, amoled: Boolean = false, hue: Int =
 
 val LocalPalette = staticCompositionLocalOf { palette(true, 0) }
 
+/** True when the iOS look is on (Settings > Appearance). Controls read it to pick shapes, press feedback and icon weight. */
+val LocalIos = staticCompositionLocalOf { false }
+
 @Composable
-fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: Int = 160, content: @Composable () -> Unit) {
+fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: Int = 160, ios: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (themeMode) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
-    val p = palette(dark, accentIndex, amoled, hue)
+    val p = palette(dark, accentIndex, amoled, hue, ios)
     val scheme = if (dark) darkColorScheme(
         primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
         surface = p.surface, onSurface = p.text, surfaceVariant = p.surface2, onSurfaceVariant = p.muted, outline = p.line,
@@ -67,7 +76,7 @@ fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: 
         primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
         surface = p.surface, onSurface = p.text, surfaceVariant = p.surface2, onSurfaceVariant = p.muted, outline = p.line,
     )
-    CompositionLocalProvider(LocalPalette provides p) {
+    CompositionLocalProvider(LocalPalette provides p, LocalIos provides ios) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

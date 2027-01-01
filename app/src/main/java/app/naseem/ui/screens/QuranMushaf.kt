@@ -79,6 +79,8 @@ import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
+import app.naseem.ui.pressScale
+import app.naseem.ui.tappable
 import app.naseem.ui.PillButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -270,7 +272,8 @@ private fun juzOfVerse(v: Pair<Int, Int>?): Int {
 @Composable
 internal fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Column(Modifier.pressScale(src, 0.88f).clip(RoundedCornerShape(14.dp)).tappable(src, onClick).padding(horizontal = 7.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         QIcon(icon, p.text, 20.dp)
         Text(label, color = p.muted, fontSize = 9.sp, maxLines = 1)
     }

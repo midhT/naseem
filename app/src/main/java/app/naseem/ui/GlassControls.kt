@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun NaseemSwitch(glass: Boolean, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    if (!glass) { Switch(checked = checked, onCheckedChange = onCheckedChange); return }
+    if (!glass && !LocalIos.current) { Switch(checked = checked, onCheckedChange = onCheckedChange); return }
     val p = LocalPalette.current
     val state = rememberLiquidState()
     val on by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = .8f, stiffness = 500f), label = "sw")
@@ -83,7 +83,7 @@ fun NaseemSwitch(glass: Boolean, checked: Boolean, onCheckedChange: (Boolean) ->
 @Composable
 fun NaseemSlider(glass: Boolean, value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>) {
     val p = LocalPalette.current
-    if (!glass) {
+    if (!glass && !LocalIos.current) {
         Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line))
         return
     }

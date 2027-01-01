@@ -108,7 +108,7 @@ fun Root(vm: AppVm = viewModel()) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF111314)))
         return
     }
-    NaseemTheme(st.theme, st.accent, st.amoled, st.accentHue) {
+    NaseemTheme(st.theme, st.accent, st.amoled, st.accentHue, st.iosUi) {
         val p = LocalPalette.current
         if (!st.onboarded) {
             Onboarding(vm, st) { vm.edit { it[Keys.ONBOARDED] = true } }

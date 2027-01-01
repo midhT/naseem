@@ -34,20 +34,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.naseem.ui.LocalPalette
+import app.naseem.ui.LocalIos
+import app.naseem.ui.pressScale
+import app.naseem.ui.tappable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 
 /** The small line icons of the original Quran tab, drawn rather than imported so they match its stroke weight. */
 enum class QI { BACK, PLAY, PAUSE, BOOKMARK, BOOKMARK_ON, PLUS, NOTE, SHARE, SLIDERS, SEARCH, BOOK, CLOSE, LOCATE, EYE_OFF }
 
 @Composable
 fun QIcon(kind: QI, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) { drawQI(kind, tint) }
+    val w = if (LocalIos.current) 1.5f else 1.8f
+    Canvas(modifier.size(size)) { drawQI(kind, tint, w) }
 }
 
-private fun DrawScope.drawQI(kind: QI, c: Color) {
+private fun DrawScope.drawQI(kind: QI, c: Color, sw: Float = 1.8f) {
     val u = size.minDimension / 24f
-    val st = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val st = Stroke(width = sw * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun o(x: Float, y: Float) = Offset(x * u, y * u)
-    fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(c, o(x1, y1), o(x2, y2), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(c, o(x1, y1), o(x2, y2), strokeWidth = sw * u, cap = StrokeCap.Round)
     when (kind) {
         QI.BACK -> drawPath(Path().apply { moveTo(15 * u, 5 * u); lineTo(8 * u, 12 * u); lineTo(15 * u, 19 * u) }, c, style = st)
         QI.PLAY -> drawPath(Path().apply { moveTo(7 * u, 4.5f * u); lineTo(19 * u, 12 * u); lineTo(7 * u, 19.5f * u); close() }, c, style = Fill)
@@ -89,7 +95,8 @@ private fun DrawScope.drawQI(kind: QI, c: Color) {
 @Composable
 fun QIconButton(kind: QI, desc: String, tint: Color = LocalPalette.current.text, size: Dp = 40.dp, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { QIcon(kind, tint, 22.dp) }
+    val src = remember { MutableInteractionSource() }
+    Box(Modifier.size(size).pressScale(src, 0.88f).clip(CircleShape).tappable(src, onClick), contentAlignment = Alignment.Center) { QIcon(kind, tint, 22.dp) }
 }
 
 /** The reader's top bar: back, a title with a one-line subtitle, and the actions on the right. */
@@ -111,14 +118,17 @@ fun QuranBar(title: String, sub: String, onBack: () -> Unit, actions: @Composabl
 @Composable
 fun ModeSwitch(pageMode: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
+    val ios = LocalIos.current
     val shape = RoundedCornerShape(50)
-    Row(modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).padding(4.dp)) {
+    Row(if (ios) modifier.clip(shape).background(p.surface2).padding(3.dp) else modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).padding(4.dp)) {
         listOf(false to "Verse by verse", true to "Reading").forEach { (page, label) ->
             val on = pageMode == page
+            val thumb = if (ios) (if (p.dark) Color.White.copy(alpha = 0.18f) else Color.White) else p.accent
+            val src = remember { MutableInteractionSource() }
             Box(
-                Modifier.weight(1f).clip(shape).background(if (on) p.accent else Color.Transparent).clickable { if (!on) onChange(page) }.padding(vertical = 11.dp),
+                Modifier.weight(1f).pressScale(src, 0.96f).clip(shape).background(if (on) thumb else Color.Transparent).tappable(src) { if (!on) onChange(page) }.padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) p.onAccent else p.muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
+            ) { Text(label, color = if (on) (if (ios) p.text else p.onAccent) else p.muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
         }
     }
 }
