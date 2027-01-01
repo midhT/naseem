@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -59,7 +60,7 @@ fun NaseemSwitch(glass: Boolean, checked: Boolean, onCheckedChange: (Boolean) ->
     ) {
         Box(
             Modifier.matchParentSize().liquefiable(state)
-                .background(lerpColor(p.line, p.accent, on), CircleShape)
+                .background(lerpColor(p.line, switchOnColor(p.accent), on), CircleShape)
                 .border(BorderStroke(1.dp, p.line), CircleShape),
         )
         Box(
@@ -128,3 +129,9 @@ fun NaseemSlider(glass: Boolean, value: Float, onValueChange: (Float) -> Unit, v
 }
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color = androidx.compose.ui.graphics.lerp(a, b, t)
+
+/** A white (or near-black) monochrome accent would make a switched-on track look blank, so it turns iOS green instead. Other accents are kept. */
+private fun switchOnColor(accent: Color): Color {
+    val l = accent.luminance()
+    return if (l > 0.85f || l < 0.04f) Color(0xFF34C759) else accent
+}

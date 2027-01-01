@@ -151,7 +151,7 @@ private fun LiquidNavigationBarContent(
     }
 
     val ink = pal.text
-    val neutralInk = ink.copy(alpha = 0.92f)
+    val neutralInk = ink.copy(alpha = if (app.naseem.ui.LocalIos.current) 0.52f else 0.92f)
     val pageColor = pal.bg
     val surfaceColor = pal.surface
     val railTint = railTint(isDark)
