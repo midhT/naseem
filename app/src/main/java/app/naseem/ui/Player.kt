@@ -25,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import app.naseem.ui.glass.GlassMediaControls
+import app.naseem.ui.glass.GlassMediaControlsColors
+import app.naseem.ui.glass.GlassScope
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
@@ -371,7 +375,7 @@ fun FullPlayer(
         )
     }
 
-    Box(modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }.background(p.bg)) {
+    PlayerGlassHost(android.os.Build.VERSION.SDK_INT >= 33, modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }, p.bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().then(dragMod), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(44.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
@@ -417,6 +421,17 @@ fun FullPlayer(
                 Text(mmss(player.positionMs), color = p.muted, fontSize = 11.sp)
                 Text("-" + mmss((player.durationMs - player.positionMs).coerceAtLeast(0)), color = p.muted, fontSize = 11.sp)
             }
+            val glass = LocalGlassScope.current
+            if (glass != null) {
+                // MaterialGlass media controls: play shoots the previous and next buttons out, pause slides them back in
+                with(glass) {
+                    GlassMediaControls(
+                        playing = player.playing, onPlayingChange = { player.toggle() }, onReplay = { player.previous() }, onForward = { player.next() },
+                        modifier = Modifier.padding(top = 10.dp),
+                        colors = GlassMediaControlsColors(p.surface2, p.text, p.surface2, p.text, p.accent, p.onAccent),
+                    )
+                }
+            } else
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                 Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.previous() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, "Previous ayah", tint = p.text) }
                 RoundButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 76.dp, "Play or pause") { player.toggle() }
@@ -440,3 +455,19 @@ fun FullPlayer(
 }
 
 private fun Modifier.verticalScrollCompat(): Modifier = this
+
+
+/** The scope MaterialGlass draws into, when the full player is hosting it (Android 13+). Null elsewhere. */
+internal val LocalGlassScope = androidx.compose.runtime.staticCompositionLocalOf<GlassScope?> { null }
+
+/** The player's root. On Android 13+ it is a glass scope, so glass controls refract everything drawn in the player; below that a plain box. */
+@Composable
+private fun PlayerGlassHost(glass: Boolean, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, content: @Composable BoxScope.() -> Unit) {
+    if (glass) {
+        GlassScope(modifier) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalGlassScope provides this) {
+                Box(Modifier.fillMaxSize().background(bg), content = content)
+            }
+        }
+    } else Box(modifier.background(bg), content = content)
+}
