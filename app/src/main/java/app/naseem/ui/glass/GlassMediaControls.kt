@@ -160,7 +160,7 @@ fun GlassScope.GlassMediaControls(
     tintAlpha: Float = GlassMediaControlsDefaults.TintAlpha,
     expansionStiffness: Float = Spring.StiffnessVeryLow,
 ) {
-    val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val spatialSpec = spring<Float>(0.8f, 200f)
     val sidePressGrowth = PressShape.growth(GlassMediaControlsDefaults.SideWidth)
     val playPressGrowth = PressShape.growth(GlassMediaControlsDefaults.PlayWidth)
     val pressedCorner = PressShape.corner(GlassMediaControlsDefaults.Height)
@@ -205,7 +205,7 @@ fun GlassScope.GlassMediaControls(
     SideEffect { group.mergeRadius = travelMergeRadius * travel }
 
     val sideTint = colors.sideContainerColor.copy(alpha = tintAlpha)
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val effectsSpec = spring<Color>(1f, 1600f)
     val playTint by animateColorAsState(
         targetValue = if (playing) {
             colors.playingContainerColor.copy(alpha = tintAlpha)
@@ -255,7 +255,7 @@ fun GlassScope.GlassMediaControls(
                 appearance = appearance,
                 onClick = { onPlayingChange(!playing) },
             ) {
-                Crossfade(playing, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) { isPlaying ->
+                Crossfade(playing, animationSpec = spring<Float>(1f, 3800f)) { isPlaying ->
                     MediaIcon(
                         icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
@@ -373,7 +373,7 @@ private fun GlassScope.MediaButton(
     // The spring can overshoot below 0; the shader clamps each radius.
     val corner by animateDpAsState(
         targetValue = if (pressed) pressedCorner else restCorner,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = spring<Dp>(0.6f, 800f),
     )
 
     Box(
