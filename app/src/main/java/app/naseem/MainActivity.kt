@@ -220,8 +220,8 @@ fun Root(vm: AppVm = viewModel()) {
             }
             AnimatedVisibility(
                 visible = fullPlayer && player.active,
-                enter = slideInVertically(spring(0.90f, 480f, androidx.compose.ui.unit.IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(200)),
-                exit = slideOutVertically(spring(0.94f, 340f, androidx.compose.ui.unit.IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(160)),
+                enter = slideInVertically(spring<androidx.compose.ui.unit.IntOffset>(0.90f, 480f)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(spring<androidx.compose.ui.unit.IntOffset>(0.94f, 340f)) { it } + fadeOut(tween(160)),
             ) {
                 val recs by vm.reciters.collectAsState()
                 FullPlayer(player, recs, onClose = { fullPlayer = false }, onReciter = { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; player.changeReciter(r) })
