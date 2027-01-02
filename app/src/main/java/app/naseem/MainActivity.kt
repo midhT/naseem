@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableStateListOf
@@ -219,8 +220,8 @@ fun Root(vm: AppVm = viewModel()) {
             }
             AnimatedVisibility(
                 visible = fullPlayer && player.active,
-                enter = slideInVertically(tween(380)) { it } + fadeIn(tween(240)),
-                exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(200)),
+                enter = slideInVertically(spring(0.90f, 480f, androidx.compose.ui.unit.IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(spring(0.94f, 340f, androidx.compose.ui.unit.IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(160)),
             ) {
                 val recs by vm.reciters.collectAsState()
                 FullPlayer(player, recs, onClose = { fullPlayer = false }, onReciter = { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; player.changeReciter(r) })

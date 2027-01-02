@@ -445,12 +445,7 @@ fun FullPlayer(
                         colors = GlassMediaControlsColors(p.surface2, p.text, p.surface2, p.text, p.accent, p.onAccent),
                     )
                 }
-            } else
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.previous() }, contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.SkipPrevious, "Previous ayah", tint = p.text) }
-                RoundButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 76.dp, "Play or pause") { player.toggle() }
-                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.next() }, contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.SkipNext, "Next ayah", tint = p.text) }
-            }
+            } else ExpressiveTransport(player.playing, onPrevious = { player.previous() }, onToggle = { player.toggle() }, onNext = { player.next() }, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(16.dp))
             val left = if (player.sleepAtMs == 0L) 0L else ((player.sleepAtMs - nowMs) / 1000).coerceAtLeast(0)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
