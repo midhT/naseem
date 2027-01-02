@@ -169,11 +169,11 @@ fun Root(vm: AppVm = viewModel()) {
                                     .graphicsLayer { alpha = a },
                             ) {
                                 when (i) {
-                                    0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { sub = "settings" })
+                                    0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { tab = 4 }, openProfile = { tab = 4 })
                                     1 -> QuranScreen(vm, st)
                                     2 -> AdhkarScreen(st.haptics)
-                                    3 -> QiblaScreen(st) { sub = "settings" }
-                                    else -> MoreScreen { sub = it }
+                                    3 -> QiblaScreen(st) { sub = "settings/loc" }
+                                    else -> MoreScreen(vm, st) { sub = it }
                                 }
                             }
                         }
@@ -184,14 +184,13 @@ fun Root(vm: AppVm = viewModel()) {
                         ) { open ->
                             if (open.isEmpty()) Box(Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize().background(p.bg)) {
                                 when (open) {
-                                    "settings" -> SettingsScreen(vm, st) { sub = null }
-                                    "calendar" -> CalendarScreen(st) { sub = null }
+                                                                        "calendar" -> CalendarScreen(st) { sub = null }
                                     "fasting" -> FastingScreen(vm, st) { sub = null }
                                     "quotes" -> QuotesScreen { sub = null }
                                     "zakat" -> ZakatScreen(st) { sub = null }
                                     "duas" -> DuaLibraryScreen { sub = null }
                                     "hadith" -> HadithScreen { sub = null }
-                                    else -> sub = null
+                                    else -> if (open.startsWith("settings")) SettingsScreen(vm, st, open.substringAfter('/', "")) { sub = null } else sub = null
                                 }
                             }
                         }

@@ -68,11 +68,11 @@ import app.naseem.ui.palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
+fun SettingsScreen(vm: AppVm, s: UserSettings, startPage: String = "", back: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startPage) }
     val reciters by vm.reciters.collectAsState()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
@@ -106,7 +106,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         val titles = mapOf("loc" to "Location", "calc" to "Prayer calculation", "remind" to "Reminders", "look" to "Appearance", "recite" to "Recitation", "about" to "About")
-        TopBar(titles[page] ?: "Settings") { if (page.isEmpty()) back() else page = "" }
+        TopBar(titles[page] ?: "Settings") { if (page.isEmpty() || startPage.isNotEmpty()) back() else page = "" }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp + app.naseem.ui.LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(18.dp)) {
 
             if (page.isEmpty()) {
