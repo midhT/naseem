@@ -46,6 +46,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -135,41 +141,58 @@ fun Root(vm: AppVm = viewModel()) {
         val tabsBackdrop = rememberLayerBackdrop()
         val collapse = rememberChromeCollapseState(enabled = !fullPlayer)
         LaunchedEffect(tab, sub) { collapse.expand() }
-        val navBlock = 80.dp
+        val navBlock = if (iosTabs) 92.dp else 80.dp
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val reserve = navBlock + navInset + if (player.active) 76.dp else 0.dp
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
-            Box(Modifier.fillMaxSize().imePadding().liquefiable(liquidState).then(if (iosTabs && !st.performanceMode) Modifier.layerBackdrop(tabsBackdrop) else Modifier).background(p.bg).nestedScroll(collapse.connection)) {
+            Box(Modifier.fillMaxSize().imePadding().then(if (iosTabs) (if (st.performanceMode) Modifier else Modifier.layerBackdrop(tabsBackdrop)) else Modifier.liquefiable(liquidState)).background(p.bg).nestedScroll(collapse.connection)) {
                 CompositionLocalProvider(LocalBottomInset provides reserve) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        AnimatedContent(
-                            targetState = (sub ?: "") + "|" + tab,
-                            transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120)) },
-                            label = "screen",
-                        ) { key ->
-                            val open = key.substringBefore('|').ifEmpty { null }
-                            val shownTab = key.substringAfter('|').toIntOrNull() ?: 0
-                            Box(Modifier.fillMaxSize()) {
-                                                if (open != null) {
-                            when (open) {
-                                "settings" -> SettingsScreen(vm, st) { sub = null }
-                                "calendar" -> CalendarScreen(st) { sub = null }
-                                "fasting" -> FastingScreen(vm, st) { sub = null }
-                                "quotes" -> QuotesScreen { sub = null }
-                                "zakat" -> ZakatScreen(st) { sub = null }
-                                "duas" -> DuaLibraryScreen { sub = null }
-                                "hadith" -> HadithScreen { sub = null }
-                                else -> sub = null
+                        // Tabs stay composed once visited (LastWave keeps its pager pages the same way), so switching only fades and never composes on the animation frames.
+                        // Quran, Adhkar and More are warmed a moment after launch. Qibla holds the compass sensors, so it is composed only while shown.
+                        val warmed = remember { mutableStateListOf(true, false, false, false, false) }
+                        LaunchedEffect(Unit) { delay(700); warmed[1] = true; delay(500); warmed[4] = true; delay(500); warmed[2] = true }
+                        LaunchedEffect(tab) { warmed[tab] = true }
+                        for (i in 0..4) {
+                            if (i == 3 && tab != 3) continue
+                            if (!warmed[i]) continue
+                            val shown = sub == null && tab == i
+                            val a by animateFloatAsState(if (shown) 1f else 0f, tween(170), label = "tab$i")
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .layout { m, c ->
+                                        if (a <= 0f) layout(0, 0) {} else { val pl = m.measure(c); layout(pl.width, pl.height) { pl.place(0, 0) } }
+                                    }
+                                    .graphicsLayer { alpha = a },
+                            ) {
+                                when (i) {
+                                    0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { sub = "settings" })
+                                    1 -> QuranScreen(vm, st)
+                                    2 -> AdhkarScreen(st.haptics)
+                                    3 -> QiblaScreen(st) { sub = "settings" }
+                                    else -> MoreScreen { sub = it }
+                                }
                             }
-                        } else when (shownTab) {
-                            0 -> HomeScreen(vm, st, openSub = { sub = it }, openSettings = { sub = "settings" }, openProfile = { sub = "settings" })
-                            1 -> QuranScreen(vm, st)
-                            2 -> AdhkarScreen(st.haptics)
-                            3 -> QiblaScreen(st) { sub = "settings" }
-                            else -> MoreScreen { sub = it }
                         }
+                        AnimatedContent(
+                            targetState = sub ?: "",
+                            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                            label = "sub",
+                        ) { open ->
+                            if (open.isEmpty()) Box(Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize().background(p.bg)) {
+                                when (open) {
+                                    "settings" -> SettingsScreen(vm, st) { sub = null }
+                                    "calendar" -> CalendarScreen(st) { sub = null }
+                                    "fasting" -> FastingScreen(vm, st) { sub = null }
+                                    "quotes" -> QuotesScreen { sub = null }
+                                    "zakat" -> ZakatScreen(st) { sub = null }
+                                    "duas" -> DuaLibraryScreen { sub = null }
+                                    "hadith" -> HadithScreen { sub = null }
+                                    else -> sub = null
+                                }
                             }
                         }
                     }

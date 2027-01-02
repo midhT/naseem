@@ -134,16 +134,16 @@ internal fun LiquidTabsBar(
     val inactive = pal.text.copy(alpha = 0.55f)
     val tabsCount = items.size
     val barPad = 5.dp
-    val barHeight = 62.dp
+    val barHeight = 72.dp
     val tabHeight = barHeight - barPad * 2
-    val containerColor = if (!glass) pal.surface2 else if (!isDark) pal.surface.copy(alpha = 0.45f) else pal.surface.copy(alpha = 0.50f)
+    val containerColor = if (!glass) pal.surface2 else if (!isDark) pal.surface.copy(alpha = 0.30f) else pal.surface.copy(alpha = 0.34f)
 
     val tabsBackdrop = rememberLayerBackdrop()
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 20.dp).padding(bottom = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val barWidth = (((maxWidth - 10.dp) / tabsCount).coerceIn(64.dp, 98.dp) * tabsCount + 10.dp).coerceAtMost(maxWidth)
+        val barWidth = (((maxWidth - 10.dp) / tabsCount).coerceIn(68.dp, 124.dp) * tabsCount + 10.dp).coerceAtMost(maxWidth)
         BoxWithConstraints(Modifier.width(barWidth).height(barHeight), contentAlignment = Alignment.CenterStart) {
             val density = LocalDensity.current
             val maxW = constraints.maxWidth.coerceAtLeast(1)
@@ -211,7 +211,7 @@ internal fun LiquidTabsBar(
                         backdrop = backdrop,
                         shape = { Capsule() },
                         effects = {
-                            if (glass) { vibrancy(); blur(8.dp.toPx()) }
+                            if (glass) { vibrancy(); blur(16.dp.toPx()) }
                             if (lensOn) lens(20f.dp.toPx(), 24f.dp.toPx())
                         },
                         highlight = { if (lensOn) Highlight.Default else Highlight.Default.copy(alpha = 0.25f) },
@@ -232,8 +232,8 @@ internal fun LiquidTabsBar(
                     val selected = selectedIndex == idx
                     val tint = if (selected) accentColor else inactive
                     TabItem(selected, { onSelect(idx) }) {
-                        app.naseem.ui.AppIcon(item.icon, null, Modifier.size(23.dp), tint)
-                        Text(item.label, color = tint, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        app.naseem.ui.AppIcon(item.icon, null, Modifier.size(26.dp), tint)
+                        Text(item.label, color = tint, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -253,7 +253,7 @@ internal fun LiquidTabsBar(
                             shape = { Capsule() },
                             effects = {
                                 val progress = drag.pressProgress
-                                if (glass) { vibrancy(); blur(8.dp.toPx()) }
+                                if (glass) { vibrancy(); blur(16.dp.toPx()) }
                                 if (lensOn && progress > 0.001f) lens(24f.dp.toPx() * progress, 24f.dp.toPx() * progress)
                             },
                             highlight = { Highlight.Default.copy(alpha = drag.pressProgress) },
@@ -330,7 +330,7 @@ internal fun LiquidTabsPill(item: LiquidNavigationItem, backdrop: Backdrop, onCl
         (if (!glass) base.background(container, Capsule()) else base.drawBackdrop(
             backdrop = backdrop,
             shape = { Capsule() },
-            effects = { vibrancy(); blur(8.dp.toPx()); if (lensOn) lens(16f.dp.toPx(), 20f.dp.toPx()) },
+            effects = { vibrancy(); blur(16.dp.toPx()); if (lensOn) lens(16f.dp.toPx(), 20f.dp.toPx()) },
             highlight = { Highlight.Default.copy(alpha = if (lensOn) 1f else 0.25f) },
             shadow = { Shadow(radius = 18.dp, color = Color.Black.copy(alpha = if (!pal.dark) 0.12f else 0.42f)) },
             onDrawSurface = { drawRect(container) },
