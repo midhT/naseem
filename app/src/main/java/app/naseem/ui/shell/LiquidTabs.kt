@@ -1,6 +1,7 @@
 package app.naseem.ui.shell
 
 import android.os.Build
+import com.kyant.backdrop.isRuntimeShaderSupported
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.Animatable
