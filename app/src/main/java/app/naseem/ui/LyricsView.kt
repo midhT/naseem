@@ -85,6 +85,7 @@ fun LyricsView(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
+    val perfMode = LocalPerf.current
     val state = rememberLazyListState()
     if (verses.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Loading verses…", color = p.muted, fontSize = 14.sp) }
@@ -159,7 +160,7 @@ fun LyricsView(
                         val b = rowValue(index, f) { r -> when { r == 0 -> 0f; r < 0 -> PreviousBlur; else -> FutureBlur.getOrElse(r - 1) { FutureBlur.last() } } } * (1f - reveal)
                         alpha = a + (maxOf(a, 0.78f) - a) * reveal
                         scaleX = s; scaleY = s
-                        val fx = blurEffects
+                        val fx = if (perfMode) null else blurEffects
                         if (fx != null) renderEffect = fx[(b * 2f).roundToInt().coerceIn(0, 32)] else alpha *= 1f - (b / 40f).coerceIn(0f, 0.4f)
                     }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTap(v.first) }

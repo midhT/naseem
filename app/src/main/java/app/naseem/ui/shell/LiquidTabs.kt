@@ -85,11 +85,16 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 
 // Adapted from LastWave (https://github.com/Clash-Projects/lastwave-native), GPL-3.0: shell/LiquidBottomTabs.kt.
 // Naseem keeps the glass capsule, the draggable lens droplet, the press magnification and the drag highlight; the scroll-collapse geometry is left out
 // (the bar stays full size in this mode).
+// Collapse: MainActivity wraps the bar in collapsingNavBar(progress) and shows LiquidTabsPill (below) in its place, the same choreography LastWave uses.
 
 private val LocalTabScale = staticCompositionLocalOf { { 1f } }
 
@@ -122,7 +127,8 @@ internal fun LiquidTabsBar(
     if (items.isEmpty()) return
     val pal = app.naseem.ui.LocalPalette.current
     val isDark = pal.dark
-    val glass = Build.VERSION.SDK_INT >= 31            // blur + vibrancy
+    val perf = app.naseem.ui.LocalPerf.current
+    val glass = !perf && Build.VERSION.SDK_INT >= 31   // blur + vibrancy (off in performance mode)
     val lensOn = glass && isRuntimeShaderSupported()   // refraction needs the runtime shader (Android 13+)
     val accentColor = pal.text
     val inactive = pal.text.copy(alpha = 0.55f)
@@ -195,8 +201,9 @@ internal fun LiquidTabsBar(
                 )
             }
 
-            // the glass capsule
-            Box(
+            // the capsule: solid in performance mode, live glass otherwise
+            if (perf) Box(Modifier.fillMaxSize().graphicsLayer { translationX = panelOffset }.background(containerColor, Capsule()))
+            else Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { translationX = panelOffset }
@@ -234,7 +241,7 @@ internal fun LiquidTabsBar(
             Row(Modifier.graphicsLayer { translationX = panelOffset }.height(barHeight).fillMaxWidth().padding(barPad).selectableGroup(), verticalAlignment = Alignment.CenterVertically, content = tabContent)
 
             // an invisible tinted copy of the tabs, magnified while pressed, that the lens droplet refracts
-            CompositionLocalProvider(LocalTabScale provides { lerp(1f, 1.2f, drag.pressProgress) }) {
+            if (!perf) CompositionLocalProvider(LocalTabScale provides { lerp(1f, 1.2f, drag.pressProgress) }) {
                 Row(
                     Modifier
                         .clearAndSetSemantics {}
@@ -263,7 +270,15 @@ internal fun LiquidTabsBar(
             }
 
             // the droplet
-            Box(
+            if (perf) Box(
+                Modifier
+                    .padding(horizontal = barPad)
+                    .graphicsLayer { translationX = if (isLtr) drag.value * tabWidth + panelOffset else size.width - (drag.value + 1f) * tabWidth + panelOffset }
+                    .then(drag.modifier)
+                    .height(tabHeight)
+                    .fillMaxWidth(1f / tabsCount)
+                    .background(if (!isDark) Color.Black.copy(0.08f) else Color.White.copy(0.12f), Capsule()),
+            ) else Box(
                 Modifier
                     .padding(horizontal = barPad)
                     .graphicsLayer {
@@ -300,4 +315,26 @@ internal fun LiquidTabsBar(
             )
         }
     }
+}
+
+/** The compact form of the Liquid Tabs bar: a glass circle with the selected tab's icon. Tap to expand. Sized by collapsedNavPill. */
+@Composable
+internal fun LiquidTabsPill(item: LiquidNavigationItem, backdrop: Backdrop, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val pal = app.naseem.ui.LocalPalette.current
+    val perf = app.naseem.ui.LocalPerf.current
+    val glass = !perf && Build.VERSION.SDK_INT >= 31
+    val lensOn = glass && isRuntimeShaderSupported()
+    val container = if (!glass) pal.surface2 else pal.surface.copy(alpha = if (pal.dark) 0.50f else 0.45f)
+    val base = modifier.fillMaxSize()
+    Box(
+        (if (!glass) base.background(container, Capsule()) else base.drawBackdrop(
+            backdrop = backdrop,
+            shape = { Capsule() },
+            effects = { vibrancy(); blur(8.dp.toPx()); if (lensOn) lens(16f.dp.toPx(), 20f.dp.toPx()) },
+            highlight = { Highlight.Default.copy(alpha = if (lensOn) 1f else 0.25f) },
+            shadow = { Shadow(radius = 18.dp, color = Color.Black.copy(alpha = if (!pal.dark) 0.12f else 0.42f)) },
+            onDrawSurface = { drawRect(container) },
+        )).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { app.naseem.ui.AppIcon(item.icon, item.label, Modifier.size(24.dp), pal.text) }
 }

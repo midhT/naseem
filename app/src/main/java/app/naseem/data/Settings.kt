@@ -54,6 +54,8 @@ object Keys {
     val HAPTICS = booleanPreferencesKey("haptics")
     val GLASS_UI = booleanPreferencesKey("glass_ui")
     val IOS_UI = booleanPreferencesKey("ios_ui")
+    val PERF_MODE = booleanPreferencesKey("perf_mode")
+    val LIQUID_TABS = booleanPreferencesKey("liquid_tabs")
     /** Semicolon list: "a:2:255" is an ayah bookmark (surah:ayah), "p:77" a Mushaf page. */
     val BOOKMARKS = stringPreferencesKey("bookmarks")
     val QURAN_FONT = intPreferencesKey("quran_font")
@@ -105,6 +107,10 @@ data class UserSettings(
     val glassUi: Boolean = true,
     /** iOS look: Apple-style neutrals, rounder shapes, press-scale on every control, capsule buttons and lighter icons. */
     val iosUi: Boolean = false,
+    /** Performance mode (as in LastWave): no live glass, blur, lens or decorative motion anywhere; solid surfaces instead. */
+    val performanceMode: Boolean = false,
+    /** LastWave-style Liquid Tabs navigation bar (glass capsule, lens droplet, collapses on scroll). */
+    val liquidTabs: Boolean = true,
     val bookmarks: String = "",
     val quranFont: Int = 28,
     /** 0 = translation (verse by verse), 1 = reading (Mushaf pages). */
@@ -172,6 +178,8 @@ class SettingsRepo(private val ctx: Context) {
             haptics = p[Keys.HAPTICS] ?: true,
             glassUi = p[Keys.GLASS_UI] ?: true,
             iosUi = p[Keys.IOS_UI] ?: false,
+            performanceMode = p[Keys.PERF_MODE] ?: false,
+            liquidTabs = p[Keys.LIQUID_TABS] ?: true,
             bookmarks = p[Keys.BOOKMARKS] ?: "",
             quranFont = p[Keys.QURAN_FONT] ?: 28,
             quranMode = p[Keys.QURAN_MODE] ?: 0,

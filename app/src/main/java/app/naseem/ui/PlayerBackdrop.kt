@@ -40,7 +40,8 @@ fun PlayerBackdrop(surah: Int, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val tile = remember { runCatching { ctx.assets.open("pattern.png").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() }
     val banner = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
-    val drift by rememberInfiniteTransition(label = "backdrop").animateFloat(0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
+    val perf = LocalPerf.current
+    val drift = if (perf) 0f else rememberInfiniteTransition(label = "backdrop").animateFloat(0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing), RepeatMode.Restart), label = "drift").value
     Box(modifier.background(p.bg)) {
         if (tile != null) Canvas(Modifier.fillMaxSize()) {
             val t = 200.dp.toPx()
@@ -59,8 +60,9 @@ fun PlayerBackdrop(surah: Int, modifier: Modifier = Modifier) {
         }
         if (surah in 1..114) Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val c = p.accent.copy(alpha = if (p.dark) 0.16f else 0.20f)
-            Text("surah", fontFamily = banner, fontSize = 64.sp, color = c)
+            // Arabic reads right to left: the name sits on the left and the word "surah" on its right
             Text(surah.toString().padStart(3, '0'), fontFamily = banner, fontSize = 64.sp, color = c)
+            Text("surah", fontFamily = banner, fontSize = 64.sp, color = c)
         }
     }
 }

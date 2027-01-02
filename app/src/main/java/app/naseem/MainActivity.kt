@@ -61,6 +61,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import app.naseem.ui.shell.LiquidNavigationItem
 import app.naseem.ui.shell.LiquidNavigationPill
+import app.naseem.ui.shell.LiquidTabsPill
 import app.naseem.ui.shell.collapsedNavPill
 import app.naseem.ui.shell.collapsingNavBar
 import app.naseem.ui.shell.rememberChromeCollapseState
@@ -111,7 +112,7 @@ fun Root(vm: AppVm = viewModel()) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF111314)))
         return
     }
-    NaseemTheme(st.theme, st.accent, st.amoled, st.accentHue, st.iosUi) {
+    NaseemTheme(st.theme, st.accent, st.amoled, st.accentHue, st.iosUi, st.performanceMode) {
         val p = LocalPalette.current
         if (!st.onboarded) {
             Onboarding(vm, st) { vm.edit { it[Keys.ONBOARDED] = true } }
@@ -130,16 +131,16 @@ fun Root(vm: AppVm = viewModel()) {
         // LastWave's chrome: the page is the glass source, the nav bar / pill / mini player sample it, and scrolling collapses them.
         val liquidState = rememberLiquidState()
         // iOS style swaps the nav bar for LastWave's Liquid Tabs (a Kyant backdrop glass capsule with a lens droplet); that bar does not collapse on scroll
-        val iosTabs = st.iosUi
+        val iosTabs = st.liquidTabs || st.iosUi
         val tabsBackdrop = rememberLayerBackdrop()
-        val collapse = rememberChromeCollapseState(enabled = !fullPlayer && !iosTabs)
+        val collapse = rememberChromeCollapseState(enabled = !fullPlayer)
         LaunchedEffect(tab, sub) { collapse.expand() }
         val navBlock = 80.dp
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val reserve = navBlock + navInset + if (player.active) 76.dp else 0.dp
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
-            Box(Modifier.fillMaxSize().imePadding().liquefiable(liquidState).then(if (iosTabs) Modifier.layerBackdrop(tabsBackdrop) else Modifier).background(p.bg).nestedScroll(collapse.connection)) {
+            Box(Modifier.fillMaxSize().imePadding().liquefiable(liquidState).then(if (iosTabs && !st.performanceMode) Modifier.layerBackdrop(tabsBackdrop) else Modifier).background(p.bg).nestedScroll(collapse.connection)) {
                 CompositionLocalProvider(LocalBottomInset provides reserve) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -181,7 +182,8 @@ fun Root(vm: AppVm = viewModel()) {
                 }
                 val select: (Int) -> Unit = { i -> tab = i; sub = null }
                 if (iosTabs) {
-                    LiquidTabsBar(navItems, tab, onSelect = select, onScrubSelect = select, backdrop = tabsBackdrop, modifier = Modifier.align(Alignment.BottomCenter))
+                    LiquidTabsBar(navItems, tab, onSelect = select, onScrubSelect = select, backdrop = tabsBackdrop, modifier = Modifier.align(Alignment.BottomCenter).collapsingNavBar(collapse.progress))
+                    LiquidTabsPill(navItems[tab], tabsBackdrop, onClick = { collapse.expand() }, modifier = Modifier.align(Alignment.BottomStart).collapsedNavPill(collapse.progress))
                 } else {
                     LiquidNavigationBar(
                         liquidState, navItems, tab, onSelect = select, onScrubSelect = select,

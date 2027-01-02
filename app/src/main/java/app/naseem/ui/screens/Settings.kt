@@ -260,6 +260,20 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
+                        Text("Liquid Tabs navigation", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("Glass capsule bar with a draggable lens; collapses to a round button while you scroll. Off uses the classic bar.", muted = true, size = 12)
+                    }
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.liquidTabs, onCheckedChange = { v -> vm.edit { it[Keys.LIQUID_TABS] = v } })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Performance mode", color = p.text, fontWeight = FontWeight.Bold)
+                        Body("Turns off live glass, blur, lens effects and background motion. Solid surfaces everywhere; same layout. Best on older phones or to save battery.", muted = true, size = 12)
+                    }
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.performanceMode, onCheckedChange = { v -> vm.edit { it[Keys.PERF_MODE] = v } })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text("iOS style", color = p.text, fontWeight = FontWeight.Bold)
                         Body("Apple-style greys, rounder cards, capsule buttons, press-scale on every control, thinner icons and glass switches and sliders.", muted = true, size = 12)
                     }

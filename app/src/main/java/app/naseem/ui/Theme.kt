@@ -65,8 +65,11 @@ val LocalPalette = staticCompositionLocalOf { palette(true, 0) }
 /** True when the iOS look is on (Settings > Appearance). Controls read it to pick shapes, press feedback and icon weight. */
 val LocalIos = staticCompositionLocalOf { false }
 
+/** Performance mode: when true every live-glass / blur / lens / decorative-motion effect is skipped (LastWave's RenderingPolicy.Performance). */
+val LocalPerf = staticCompositionLocalOf { false }
+
 @Composable
-fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: Int = 160, ios: Boolean = false, content: @Composable () -> Unit) {
+fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: Int = 160, ios: Boolean = false, perf: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (themeMode) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
     val p = palette(dark, accentIndex, amoled, hue, ios)
     val scheme = if (dark) darkColorScheme(
@@ -76,7 +79,7 @@ fun NaseemTheme(themeMode: Int, accentIndex: Int, amoled: Boolean = false, hue: 
         primary = p.accent, onPrimary = p.onAccent, background = p.bg, onBackground = p.text,
         surface = p.surface, onSurface = p.text, surfaceVariant = p.surface2, onSurfaceVariant = p.muted, outline = p.line,
     )
-    CompositionLocalProvider(LocalPalette provides p, LocalIos provides ios) {
+    CompositionLocalProvider(LocalPalette provides p, LocalIos provides ios, LocalPerf provides perf) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

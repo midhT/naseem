@@ -375,7 +375,7 @@ fun FullPlayer(
         )
     }
 
-    PlayerGlassHost(android.os.Build.VERSION.SDK_INT >= 33, modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }, p.bg, LocalIos.current, player.surah) {
+    PlayerGlassHost(android.os.Build.VERSION.SDK_INT >= 33 && !LocalPerf.current, modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }, p.bg, LocalIos.current, player.surah) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().then(dragMod), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(44.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
