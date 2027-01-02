@@ -409,6 +409,19 @@ fun FullPlayer(
                 }
                 Spacer(Modifier.weight(1f))
             }
+            if (LocalIos.current) {
+                Spacer(Modifier.height(14.dp))
+                Column(Modifier.fillMaxWidth()) {
+                    Text(player.surahName, color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(player.reciter.name, color = p.accent, fontSize = 16.sp, maxLines = 1)
+                    Text(
+                        if (player.error != null) player.error ?: "" else if (player.loading) "Loading recitation…" else "Ayah ${player.current} of ${player.total}",
+                        color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                IosSeekBar(player.fraction(), onSeek = { f -> player.seekToFraction(f) })
+            } else {
             Text(player.surahName, color = p.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(
                 if (player.error != null) player.error ?: "" else if (player.loading) "Loading recitation…" else "Ayah ${player.current} of ${player.total}",
@@ -417,6 +430,7 @@ fun FullPlayer(
             Text(player.reciter.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
             WavySeek(player.fraction(), player.playing, onSeek = { f -> player.seekToFraction(f) }, accent = p.accent)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(mmss(player.positionMs), color = p.muted, fontSize = 11.sp)
                 Text("-" + mmss((player.durationMs - player.positionMs).coerceAtLeast(0)), color = p.muted, fontSize = 11.sp)
