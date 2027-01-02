@@ -63,6 +63,7 @@ See `PARITY.md` for what has and has not been ported from the web app.
 
 - [LastWave](https://github.com/Clash-Projects/lastwave-native) (Clash Projects, GPL-3.0): player, wavy seek bar, app chrome
 - [liquid](https://github.com/FletchMcKee/liquid) (FletchMcKee, Apache-2.0): liquid glass
+- iOS-style icons (res/drawable/ic_cupertino_*): copied from LastWave, which adapted them from Rapleify (GPL-3.0)
 - [MaterialGlass](https://github.com/Rahkeen/MaterialGlass) (Rikin Marfatia, MIT): AGSL glass engine and media controls in the full player (Android 13+)
 - [Quran.com](https://quran.com) and [alquran.cloud](https://alquran.cloud): Quran text, translations, tafsir, search, recitations
 - [HadeethEnc](https://hadeethenc.com): hadith

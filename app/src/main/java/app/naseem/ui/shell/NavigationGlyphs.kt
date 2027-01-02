@@ -2,6 +2,7 @@
 // Copyright (C) Clash Projects. Modified for Naseem: package, palette lookups, visibility.
 package app.naseem.ui.shell
 
+import app.naseem.ui.AppIcon
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ internal fun NavigationGlyphs(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                        AppIcon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
                         if (captionIndex == index) {
                             Text(
                                 text = item.label,
@@ -99,7 +100,7 @@ internal fun NavigationGlyphs(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(androidx.compose.ui.unit.lerp(23.dp, 24.dp, shrink)))
+                        AppIcon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(androidx.compose.ui.unit.lerp(23.dp, 24.dp, shrink)))
                         if (shrink < 0.99f) Spacer(Modifier.height(2.dp))
                         if (shrink < 0.99f) Text(
                             text = item.label,

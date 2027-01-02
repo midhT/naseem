@@ -152,7 +152,7 @@ fun BrandHeader(s: UserSettings, vm: AppVm, onProfile: () -> Unit, modifier: Mod
                 .clickable { vm.edit { it[Keys.THEME] = if (p.dark) 2 else 1 } },
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.material3.Icon(if (p.dark) androidx.compose.material.icons.Icons.Rounded.LightMode else androidx.compose.material.icons.Icons.Rounded.DarkMode, if (p.dark) "Switch to light theme" else "Switch to dark theme", tint = p.text, modifier = Modifier.size(20.dp))
+            app.naseem.ui.AppIcon(if (p.dark) androidx.compose.material.icons.Icons.Rounded.LightMode else androidx.compose.material.icons.Icons.Rounded.DarkMode, if (p.dark) "Switch to light theme" else "Switch to dark theme", tint = p.text, modifier = Modifier.size(20.dp))
         }
     }
 }

@@ -159,7 +159,7 @@ fun MiniPlayer(
                 }
                 // stop and dismiss: ends the recitation and removes the player
                 Box(Modifier.collapseScale(0.85f, collapse).size(36.dp).clip(CircleShape).clickable { player.stop() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Stop and close player", tint = p.muted, modifier = Modifier.size(20.dp))
+                    AppIcon(Icons.Rounded.Close, "Stop and close player", tint = p.muted, modifier = Modifier.size(20.dp))
                 }
             }
             // overall progress through the surah
@@ -175,7 +175,7 @@ fun MiniPlayer(
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, size: Dp, desc: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(Modifier.size(size).clip(CircleShape).background(p.accent).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, desc, tint = p.onAccent, modifier = Modifier.size(size * .55f))
+        AppIcon(icon, desc, tint = p.onAccent, modifier = Modifier.size(size * .55f))
     }
 }
 
@@ -375,18 +375,18 @@ fun FullPlayer(
         )
     }
 
-    PlayerGlassHost(android.os.Build.VERSION.SDK_INT >= 33, modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }, p.bg) {
+    PlayerGlassHost(android.os.Build.VERSION.SDK_INT >= 33, modifier.fillMaxSize().offset { IntOffset(0, drag.value.roundToInt()) }, p.bg, LocalIos.current, player.surah) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().then(dragMod), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(44.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Close player", tint = p.text)
+                    AppIcon(Icons.Rounded.KeyboardArrowDown, "Close player", tint = p.text)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("NOW PLAYING", color = p.muted, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Text(if (showLyrics) "Lyrics" else "Quran recitation", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.stop(); onClose() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Stop and close player", tint = p.text)
+                    AppIcon(Icons.Rounded.Close, "Stop and close player", tint = p.text)
                 }
             }
             if (showLyrics) {
@@ -433,9 +433,9 @@ fun FullPlayer(
                 }
             } else
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.previous() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, "Previous ayah", tint = p.text) }
+                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.previous() }, contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.SkipPrevious, "Previous ayah", tint = p.text) }
                 RoundButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 76.dp, "Play or pause") { player.toggle() }
-                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.next() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, "Next ayah", tint = p.text) }
+                Box(Modifier.size(52.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { player.next() }, contentAlignment = Alignment.Center) { AppIcon(Icons.Rounded.SkipNext, "Next ayah", tint = p.text) }
             }
             Spacer(Modifier.height(16.dp))
             val left = if (player.sleepAtMs == 0L) 0L else ((player.sleepAtMs - nowMs) / 1000).coerceAtLeast(0)
@@ -462,12 +462,12 @@ internal val LocalGlassScope = androidx.compose.runtime.staticCompositionLocalOf
 
 /** The player's root. On Android 13+ it is a glass scope, so glass controls refract everything drawn in the player; below that a plain box. */
 @Composable
-private fun PlayerGlassHost(glass: Boolean, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, content: @Composable BoxScope.() -> Unit) {
+private fun PlayerGlassHost(glass: Boolean, modifier: Modifier, bg: androidx.compose.ui.graphics.Color, ios: Boolean, surah: Int, content: @Composable BoxScope.() -> Unit) {
     if (glass) {
         GlassScope(modifier) {
             androidx.compose.runtime.CompositionLocalProvider(LocalGlassScope provides this) {
-                Box(Modifier.fillMaxSize().background(bg), content = content)
+                Box(Modifier.fillMaxSize().background(bg)) { if (ios) PlayerBackdrop(surah, Modifier.matchParentSize()); content() }
             }
         }
-    } else Box(modifier.background(bg), content = content)
+    } else Box(modifier.background(bg)) { if (ios) PlayerBackdrop(surah, Modifier.matchParentSize()); content() }
 }

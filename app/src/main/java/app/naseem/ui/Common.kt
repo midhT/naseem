@@ -140,7 +140,7 @@ fun TopBar(title: String, onBack: (() -> Unit)?) {
                 }
             } else {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = p.text)
+                    AppIcon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = p.text)
                 }
             }
         }

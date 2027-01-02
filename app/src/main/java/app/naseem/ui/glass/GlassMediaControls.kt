@@ -408,5 +408,5 @@ private fun MediaIcon(
     size: Dp,
     tint: Color,
 ) {
-    Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(size), tint = tint)
+    app.naseem.ui.AppIcon(icon, contentDescription, Modifier.size(size), tint)
 }
